@@ -370,10 +370,6 @@ cc:
 garmin:
   # -- Whether to enable Garmin endpoints
   enabled: true
-  # -- OAuth version to use: "oauth2" for PKCE flow, "oauth1" for legacy flow. Only understood by
-  # PushEndpoint builds that carry the Garmin OAuth2 migration; other builds reject the unknown key and
-  # refuse to start, so leave this empty to omit it from the config entirely.
-  oauthVersion: ""
   # -- Consumer key for you application in Garmin Health API developer portal
   consumerKey: "consumerKey"
   # -- Consumer secret for you application in Garmin Health API developer portal
