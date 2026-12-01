@@ -288,6 +288,7 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: 'radar-kafka-kafka-bootstrap'
+    # Needed for the RADAR-Kubernetes CI, which runs cp-kafka and cp-schema-registry
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
@@ -306,6 +307,13 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: 'radar-redis'
+    # Needed for the RADAR-Kubernetes CI, where the radar-redis pods are labelled redis-radar
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis-radar
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
