@@ -144,7 +144,12 @@ gatewayAPI:
   # NOT replicated here. Configure it with your Gateway controller's implementation-specific
   # policies (e.g. NGINX Gateway Fabric ClientSettingsPolicy / SnippetsFilter) before exposing
   # this route publicly.
-  filters: []
+  filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          type: ReplacePrefixMatch
+          replacePrefixMatch: /push/integrations
   # -- HTTP->HTTPS redirect route (equivalent to nginx force-TLS behaviour)
   httpsRedirect:
     # -- Enable a second HTTPRoute that 301-redirects HTTP traffic to HTTPS
