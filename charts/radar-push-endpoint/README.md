@@ -3,7 +3,7 @@
 # radar-push-endpoint
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/radar-push-endpoint)](https://artifacthub.io/packages/helm/radar-base/radar-push-endpoint)
 
-![Version: 0.7.2](https://img.shields.io/badge/Version-0.7.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.1.0](https://img.shields.io/badge/AppVersion-1.1.0-informational?style=flat-square)
+![Version: 0.7.3](https://img.shields.io/badge/Version-0.7.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.1.0](https://img.shields.io/badge/AppVersion-1.1.0-informational?style=flat-square)
 
 A Helm chart for RADAR-base Push Endpoint. REST Gateway to Kafka, for incoming data from Push or Subscription based WEB APIs. It performs authentication, authorization and content validation. For more details of the configurations, see https://github.com/RADAR-base/RADAR-PushEndpoint.
 
@@ -76,7 +76,7 @@ A Helm chart for RADAR-base Push Endpoint. REST Gateway to Kafka, for incoming d
 | gatewayAPI.https.sectionName | string | `""` | Listener sectionName on the Gateway (optional) |
 | gatewayAPI.pathType | string | `"PathPrefix"` | Path match type (PathPrefix, Exact or RegularExpression) |
 | gatewayAPI.path | string | `"/push-endpoint"` | Path to match within the URL structure |
-| gatewayAPI.filters | list | `[]` | Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier) NOTE: the ingress server-snippet for /push-endpoint/garmin (20M client_max_body_size and the Garmin Health API source-IP allow-list) has no standard HTTPRoute equivalent and is NOT replicated here. Configure it with your Gateway controller's implementation-specific policies (e.g. NGINX Gateway Fabric ClientSettingsPolicy / SnippetsFilter) before exposing this route publicly. |
+| gatewayAPI.filters | list | `[{"type":"URLRewrite","urlRewrite":{"path":{"replacePrefixMatch":"/push/integrations","type":"ReplacePrefixMatch"}}}]` | Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier) NOTE: the ingress server-snippet for /push-endpoint/garmin (20M client_max_body_size and the Garmin Health API source-IP allow-list) has no standard HTTPRoute equivalent and is NOT replicated here. Configure it with your Gateway controller's implementation-specific policies (e.g. NGINX Gateway Fabric ClientSettingsPolicy / SnippetsFilter) before exposing this route publicly. |
 | gatewayAPI.httpsRedirect | object | `{"enabled":true,"port":80,"sectionName":"","statusCode":301}` | HTTP->HTTPS redirect route (equivalent to nginx force-TLS behaviour) |
 | gatewayAPI.httpsRedirect.enabled | bool | `true` | Enable a second HTTPRoute that 301-redirects HTTP traffic to HTTPS |
 | gatewayAPI.httpsRedirect.port | int | `80` | HTTP listener port on the Gateway to attach the redirect to |

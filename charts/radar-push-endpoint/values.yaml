@@ -144,7 +144,12 @@ gatewayAPI:
   # NOT replicated here. Configure it with your Gateway controller's implementation-specific
   # policies (e.g. NGINX Gateway Fabric ClientSettingsPolicy / SnippetsFilter) before exposing
   # this route publicly.
-  filters: []
+  filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          type: ReplacePrefixMatch
+          replacePrefixMatch: /push/integrations
   # -- HTTP->HTTPS redirect route (equivalent to nginx force-TLS behaviour)
   httpsRedirect:
     # -- Enable a second HTTPRoute that 301-redirects HTTP traffic to HTTPS
@@ -288,12 +293,32 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: 'radar-kafka-kafka-bootstrap'
+    # Needed for the RADAR-Kubernetes CI, which runs cp-kafka and cp-schema-registry
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app: cp-kafka
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app: cp-schema-registry
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
       podSelector:
         matchLabels:
           app.kubernetes.io/name: 'radar-redis'
+    # Needed for the RADAR-Kubernetes CI, where the radar-redis pods are labelled redis-radar
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis-radar
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
