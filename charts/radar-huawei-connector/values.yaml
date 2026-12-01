@@ -399,19 +399,16 @@ routes:
   # Needs a Health Kit scope that the rest-sources-authorizer does not request.
   emotion:
     enabled: false
-  # Huawei answers 403 "no permission" unless it has granted this record type to the Huawei app.
   health_record_dynamic_bp:
-    enabled: false
+    enabled: true
   health_record_bradycardia:
     enabled: true
   health_record_tachycardia:
     enabled: true
-  # Huawei answers 403 "no permission" unless it has granted this record type to the Huawei app.
   health_record_hyperthermia:
-    enabled: false
-  # Huawei answers 403 "no permission" unless it has granted this record type to the Huawei app.
+    enabled: true
   health_record_low_spo2_alert:
-    enabled: false
+    enabled: true
   # Needs a Health Kit scope that the rest-sources-authorizer does not request.
   health_record_menstrual_cycle:
     enabled: false
