@@ -436,30 +436,22 @@ restSourceClients:
     clientSecret:
     # -- List of scopes of the data that should be collected from Fitbit. For details, please refer to https://dev.fitbit.com/build/reference/web-api/developer-guide/application-design/#Scopes
     scope: activity heartrate sleep profile
-    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow
-    oauthVersion: OAUTH2
 
   garmin:
     # -- set to true, if Garmin client should be used
     enable: false
     # -- Type of the data sources
     sourceType: Garmin
-    # -- OAuth version to use: OAUTH2 for PKCE flow, OAUTH1 for legacy flow. OAuth1 will be retired on 12/31/2026.
-    oauthVersion: OAUTH1
-    # -- Pre authorization endpoint to get request token (OAuth1 only, ignored when oauthVersion is OAUTH2)
-    preAuthorizationEndpoint: https://connectapi.garmin.com/oauth-service/oauth/request_token
-    # -- Authorization endpoint for Garmin authentication. For OAuth2: oauth2Confirm, for OAuth1: oauthConfirm
+    # -- Authorization endpoint for Garmin OAuth2 (PKCE) authentication
     authorizationEndpoint: https://connect.garmin.com/oauth2Confirm
-    # -- Token endpoint to request access-token from Garmin. For OAuth2: di-oauth2-service, for OAuth1: oauth-service
+    # -- Token endpoint to request and refresh access tokens from Garmin
     tokenEndpoint: https://diauth.garmin.com/di-oauth2-service/oauth/token
     # -- Endpoint to deregister a user on Garmin to disable receiving push requests
     deregistrationEndpoint: https://apis.garmin.com/wellness-api/rest/user/registration
-    # -- Garmin client id
+    # -- Garmin OAuth2 client id
     clientId: Garmin-clientid
-    # -- Garmin client secret
+    # -- Garmin OAuth2 client secret
     clientSecret: Garmin-clientsecret
-    # -- Scopes for OAuth1 flow (not used in OAuth2 - Garmin manages scopes server-side for OAuth2)
-    scope: activity heartrate sleep profile
 
   oura:
     # -- set to true, if Oura client should be used
@@ -477,8 +469,6 @@ restSourceClients:
     clientSecret: Oura-clientsecret
     # -- List of scopes of the data that should be collected from Oura. For details, please refer to https://cloud.ouraring.com/docs/authentication
     scope: daily session heartrate workout tag personal email spo2 ring_configuration
-    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow
-    oauthVersion: OAUTH2
 
   google:
     # -- set to true, if Google Health client should be used
@@ -495,5 +485,3 @@ restSourceClients:
     clientSecret: Google-clientsecret
     # -- List of scopes of the data that should be collected from Google Health. See https://developers.google.com/health/guides/authorization
     scope: https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly https://www.googleapis.com/auth/googlehealth.irn.readonly https://www.googleapis.com/auth/googlehealth.ecg.readonly https://www.googleapis.com/auth/googlehealth.settings.readonly https://www.googleapis.com/auth/googlehealth.location.readonly
-    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow with PKCE
-    oauthVersion: OAUTH2
