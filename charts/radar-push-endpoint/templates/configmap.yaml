@@ -57,9 +57,6 @@ data:
     pushIntegration:
       garmin:
         enabled: {{ .Values.garmin.enabled }}
-        {{- with .Values.garmin.oauthVersion }}
-        oauthVersion: {{ . }}
-        {{- end }}
         consumerKey: {{ .Values.garmin.consumerKey }}
         consumerSecret: {{ .Values.garmin.consumerSecret }}
         userRepositoryClass: {{ .Values.garmin.userRepositoryClass }}
