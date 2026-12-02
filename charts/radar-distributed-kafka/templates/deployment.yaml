@@ -269,13 +269,15 @@ spec:
           {{- if $root.Values.customStartupProbe }}
           startupProbe: {{- $root.Values.customStartupProbe | toYaml | nindent 12 }}
           {{- else if $root.Values.startupProbe.enabled }}
+          # Startup only waits for this worker to serve. A startup probe failure kills
+          # the container, and the connector status is cluster-wide, so checking it
+          # here would crash-loop every replica whenever one task FAILED anywhere.
           startupProbe:
             exec:
               command:
               - /bin/sh
               - /etc/kafka-connect/connector/healthcheck.sh
-              - connector
-              - {{ $connectorName | quote }}
+              - worker
             initialDelaySeconds: {{ $root.Values.startupProbe.initialDelaySeconds }}
             periodSeconds: {{ $root.Values.startupProbe.periodSeconds }}
             timeoutSeconds: {{ $root.Values.startupProbe.timeoutSeconds }}

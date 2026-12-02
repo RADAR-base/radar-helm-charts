@@ -22,6 +22,11 @@ data:
   initial-offsets.json: |-
     {{- dict "offsets" $configData.initialOffsets | toPrettyJson | nindent 4 }}
   {{- end }}
+  {{- if $configData.startFromTimestamp }}
+  start-from-timestamp: {{ $configData.startFromTimestamp | quote }}
+  seed-offsets.py: |
+    {{- $root.Files.Get "files/seed-offsets.py" | nindent 4 }}
+  {{- end }}
   register-connector.sh: |
     #!/bin/sh
     set -eu
@@ -88,15 +93,37 @@ data:
       done
     }
 
+    # Writes the offsets to seed to stdout: `initialOffsets`, plus, with `startFromTimestamp`,
+    # one offset per source partition generated from a listing of the bucket.
+    generate_offsets() {
+      if [ -f "${CONNECTOR_DIR}/start-from-timestamp" ]; then
+        set -- "${CONNECTOR_DIR}/seed-offsets.py" "$CONNECTOR_CONFIG_FILE" "$(cat "${CONNECTOR_DIR}/start-from-timestamp")"
+        if [ -f "${CONNECTOR_DIR}/initial-offsets.json" ]; then
+          set -- "$@" "${CONNECTOR_DIR}/initial-offsets.json"
+        fi
+        python3 "$@"
+      else
+        cat "${CONNECTOR_DIR}/initial-offsets.json"
+      fi
+    }
+
+    # Each attempt rewrites the file rather than appending to a partial earlier one.
+    write_offsets() {
+      generate_offsets > "$OFFSETS_FILE"
+    }
+
     seed_offsets_and_resume() {
+      OFFSETS_FILE=$(mktemp)
+      retry write_offsets
       retry curl -sf -X PATCH \
         -H "Content-Type: application/json" \
-        --data "@${CONNECTOR_DIR}/initial-offsets.json" \
+        --data "@${OFFSETS_FILE}" \
         "${CONNECT_URL}/connectors/${CONNECTOR_NAME}/offsets" >/dev/null
+      rm -f "$OFFSETS_FILE"
       retry curl -sf -X PUT "${CONNECT_URL}/connectors/${CONNECTOR_NAME}/resume" >/dev/null
     }
 
-    if [ -f "${CONNECTOR_DIR}/initial-offsets.json" ]; then
+    if [ -f "${CONNECTOR_DIR}/initial-offsets.json" ] || [ -f "${CONNECTOR_DIR}/start-from-timestamp" ]; then
       if curl -sf "${CONNECT_URL}/connectors/${CONNECTOR_NAME}" >/dev/null; then
         update_config
         # Recover from a partially applied first registration: connector left

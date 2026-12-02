@@ -87,13 +87,22 @@ Replication factor for the Connect internal topics, capped at the number of brok
 {{- end -}}
 
 {{/*
-Return the final Connect config of a connector as JSON. `properties` and
-`secretProperties` are merged, with `secretProperties` taking precedence, and the
-chart-managed keys are set on top. Pass `dict "context" $root "connector" $connector`.
+Return the final Connect config of a connector as JSON. `commonConnectorProperties`,
+`properties` and `secretProperties` are merged in that order, later ones taking
+precedence, and the chart-managed keys are set on top. Keys set to null in
+`commonConnectorProperties` are dropped. Pass `dict "context" $root "connector" $connector`.
 */}}
 {{- define "radar-distributed-kafka.connectorConfig" -}}
 {{- $connector := .connector -}}
-{{- $config := deepCopy ($connector.properties | default dict) -}}
+{{- $config := dict -}}
+{{- range $key, $value := (.context.Values.commonConnectorProperties | default dict) -}}
+{{- if not (kindIs "invalid" $value) -}}
+{{- $_ := set $config $key $value -}}
+{{- end -}}
+{{- end -}}
+{{- range $key, $value := ($connector.properties | default dict) -}}
+{{- $_ := set $config $key $value -}}
+{{- end -}}
 {{- range $key, $value := ($connector.secretProperties | default dict) -}}
 {{- $_ := set $config $key $value -}}
 {{- end -}}

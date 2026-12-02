@@ -18,6 +18,11 @@ spec:
   # block every voluntary eviction, so node drains and autoscaler consolidation would
   # stall on this connector.
   maxUnavailable: {{ $root.Values.podDisruptionBudget.maxUnavailable }}
+  # A pod is unready whenever its connector task has FAILED, and Connect never restarts a
+  # failed task by itself. With the default policy (IfHealthyBudget) such a pod could not
+  # be evicted at all, blocking node drains and consolidation until someone intervenes;
+  # evicting it is harmless and the replacement pod restarts the task.
+  unhealthyPodEvictionPolicy: AlwaysAllow
   selector:
     matchLabels:
       app.kubernetes.io/name: {{ include "radar-distributed-kafka.name" $root }}
