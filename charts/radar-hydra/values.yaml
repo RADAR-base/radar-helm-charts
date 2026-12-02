@@ -38,6 +38,36 @@ hydra:
         - secretName: radar-base-tls
           hosts:
             - '{{ .Values.server_name }}'
+
+  gatewayAPI:
+    admin:
+      enabled: false
+      parentRef:
+        name: radar-base-k8s-gateway
+      hostnames:
+        - '{{ .Values.server_name }}'
+      path: /admin/hydra
+      pathType: PathPrefix
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /admin
+    public:
+      enabled: false
+      parentRef:
+        name: radar-base-k8s-gateway
+      hostnames:
+        - '{{ .Values.server_name }}'
+      path: /hydra
+      pathType: PathPrefix
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
   hydra:
     automigration:
       enabled: true

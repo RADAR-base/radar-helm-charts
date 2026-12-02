@@ -39,6 +39,42 @@ kratos:
           hosts:
             - '{{ .Values.server_name }}'
 
+  # -- Gateway API HTTPRoutes (alternative to ingress). Opt-in: requires the
+  # Gateway API CRDs and a Gateway controller to be installed.
+  gatewayAPI:
+    admin:
+      enabled: false
+      parentRef:
+        name: radar-base-k8s-gateway
+      hostnames:
+        - '{{ .Values.server_name }}'
+      # -- Equivalent to the ingress path "/admin/kratos(/|$)(.*)" with
+      # rewrite-target "/admin/$2": strips the /kratos segment, keeping /admin.
+      path: /admin/kratos
+      pathType: PathPrefix
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /admin
+    public:
+      enabled: false
+      parentRef:
+        name: radar-base-k8s-gateway
+      hostnames:
+        - '{{ .Values.server_name }}'
+      # -- Equivalent to the ingress path "/kratos/?(.*)" with
+      # rewrite-target "/$1": strips the /kratos prefix entirely.
+      path: /kratos
+      pathType: PathPrefix
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+
   kratos:
     # -- Enables database migration
     automigration:
