@@ -3,7 +3,7 @@
 # radar-rest-sources-backend
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/radar-rest-sources-backend)](https://artifacthub.io/packages/helm/radar-base/radar-rest-sources-backend)
 
-![Version: 1.5.14](https://img.shields.io/badge/Version-1.5.14-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 4.4.16](https://img.shields.io/badge/AppVersion-4.4.16-informational?style=flat-square)
+![Version: 1.6.2](https://img.shields.io/badge/Version-1.6.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 4.5.2](https://img.shields.io/badge/AppVersion-4.5.2-informational?style=flat-square)
 
 A Helm chart for the backend application of RADAR-base Rest Sources Authorizer
 
@@ -85,21 +85,21 @@ A Helm chart for the backend application of RADAR-base Rest Sources Authorizer
 | livenessProbe.enabled | bool | `true` | Enable livenessProbe |
 | livenessProbe.initialDelaySeconds | int | `5` | Initial delay seconds for livenessProbe |
 | livenessProbe.periodSeconds | int | `30` | Period seconds for livenessProbe |
-| livenessProbe.timeoutSeconds | int | `3` | Timeout seconds for livenessProbe |
+| livenessProbe.timeoutSeconds | int | `30` | Timeout seconds for livenessProbe |
 | livenessProbe.successThreshold | int | `1` | Success threshold for livenessProbe |
 | livenessProbe.failureThreshold | int | `3` | Failure threshold for livenessProbe |
 | customReadinessProbe | object | `{}` | Custom readinessProbe that overrides the default one |
 | readinessProbe.enabled | bool | `true` | Enable readinessProbe |
 | readinessProbe.initialDelaySeconds | int | `5` | Initial delay seconds for readinessProbe |
-| readinessProbe.periodSeconds | int | `15` | Period seconds for readinessProbe |
-| readinessProbe.timeoutSeconds | int | `3` | Timeout seconds for readinessProbe |
+| readinessProbe.periodSeconds | int | `30` | Period seconds for readinessProbe |
+| readinessProbe.timeoutSeconds | int | `30` | Timeout seconds for readinessProbe |
 | readinessProbe.successThreshold | int | `1` | Success threshold for readinessProbe |
 | readinessProbe.failureThreshold | int | `3` | Failure threshold for readinessProbe |
 | customStartupProbe | object | `{}` | Custom startupProbe that overrides the default one |
 | startupProbe.enabled | bool | `true` | Enable startupProbe |
 | startupProbe.initialDelaySeconds | int | `5` | Initial delay seconds for startupProbe |
 | startupProbe.periodSeconds | int | `10` | Period seconds for startupProbe |
-| startupProbe.timeoutSeconds | int | `10` | Timeout seconds for startupProbe |
+| startupProbe.timeoutSeconds | int | `30` | Timeout seconds for startupProbe |
 | startupProbe.successThreshold | int | `1` | Success threshold for startupProbe |
 | startupProbe.failureThreshold | int | `30` | Failure threshold for startupProbe |
 | networkpolicy | object | check `values.yaml` | Network policy defines who can access this application and who this applications has access to |
@@ -119,9 +119,9 @@ A Helm chart for the backend application of RADAR-base Rest Sources Authorizer
 | restSourceClientSubscriptions.googlehealth.enabled | bool | `true` | Master switch for per-user subscription management, without having to unset the service account |
 | restSourceClientSubscriptions.googlehealth.apiBaseUrl | string | `"https://health.googleapis.com/v4"` | Base URL of the Google Health API |
 | restSourceClientSubscriptions.googlehealth.googleCloudProjectId | string | `""` | Google Cloud project that owns the Health API subscriber. Required when `restSourceClientSubscriptions.googlehealth.enabled` is true. |
-| restSourceClientSubscriptions.googlehealth.subscriberId | string | `"radar-pep"` | Subscriber id the per-user subscriptions hang off. MUST match `googlehealth.subscriberId` in the radar-push-endpoint chart, which registers that subscriber. |
+| restSourceClientSubscriptions.googlehealth.subscriberId | string | `""` | Subscriber id the per-user subscriptions hang off. MUST match `googlehealth.subscriberId` in the radar-push-endpoint chart, which registers that subscriber. |
 | restSourceClientSubscriptions.googlehealth.reconcileIntervalMinutes | int | `5` | How often, in minutes, the background reconcile compares local state against Google's subscriptions |
-| restSourceClientSubscriptions.googlehealth.reconcileMaxDeletesPerPass | int | `50` | If a single reconcile pass would delete more orphaned subscriptions than this, it skips deletion and warns instead. Zero or less disables the cap. |
+| restSourceClientSubscriptions.googlehealth.reconcileMaxDeletesPerPass | int | `20` | If a single reconcile pass would delete more orphaned subscriptions than this, it skips deletion and warns instead. Zero or less disables the cap. |
 | restSourceClientSubscriptions.googlehealth.serviceAccountKey | string | `""` | Google service-account JSON used to manage the subscriptions. Without it, subscription management stays inactive. The chart mounts it at a fixed path, so only the key itself is configurable. |
 | restSourceClientSubscriptions.googlehealth.dataTypes | list | `["steps","heart-rate","heart-rate-variability","daily-resting-heart-rate","respiratory-rate-sleep-summary","daily-sleep-temperature-derivations","sleep","exercise","floors","sedentary-period","activity-level"]` | Data types each per-user subscription subscribes to. MUST stay identical to `googlehealth.triggerDataTypes` in the radar-push-endpoint chart, which configures the shared subscriber these subscriptions hang off — a type present here but not there never yields a webhook trigger. Only valid trigger types may be listed; anything else makes Google reject the create outright. |
 | redis.uri | string | `"redis://radar-redis-replication-master:6379"` | URI of the redis database |
@@ -137,17 +137,13 @@ A Helm chart for the backend application of RADAR-base Rest Sources Authorizer
 | restSourceClients.fitbit.clientId | string | `nil` | FitBit client id |
 | restSourceClients.fitbit.clientSecret | string | `nil` | FitBit client secret |
 | restSourceClients.fitbit.scope | string | `"activity heartrate sleep profile"` | List of scopes of the data that should be collected from Fitbit. For details, please refer to https://dev.fitbit.com/build/reference/web-api/developer-guide/application-design/#Scopes |
-| restSourceClients.fitbit.oauthVersion | string | `"OAUTH2"` | OAuth version to use: OAUTH2 for standard OAuth2 flow |
 | restSourceClients.garmin.enable | bool | `false` | set to true, if Garmin client should be used |
 | restSourceClients.garmin.sourceType | string | `"Garmin"` | Type of the data sources |
-| restSourceClients.garmin.oauthVersion | string | `"OAUTH1"` | OAuth version to use: OAUTH2 for PKCE flow, OAUTH1 for legacy flow. OAuth1 will be retired on 12/31/2026. |
-| restSourceClients.garmin.preAuthorizationEndpoint | string | `"https://connectapi.garmin.com/oauth-service/oauth/request_token"` | Pre authorization endpoint to get request token (OAuth1 only, ignored when oauthVersion is OAUTH2) |
-| restSourceClients.garmin.authorizationEndpoint | string | `"https://connect.garmin.com/oauth2Confirm"` | Authorization endpoint for Garmin authentication. For OAuth2: oauth2Confirm, for OAuth1: oauthConfirm |
-| restSourceClients.garmin.tokenEndpoint | string | `"https://diauth.garmin.com/di-oauth2-service/oauth/token"` | Token endpoint to request access-token from Garmin. For OAuth2: di-oauth2-service, for OAuth1: oauth-service |
+| restSourceClients.garmin.authorizationEndpoint | string | `"https://connect.garmin.com/oauth2Confirm"` | Authorization endpoint for Garmin OAuth2 (PKCE) authentication |
+| restSourceClients.garmin.tokenEndpoint | string | `"https://diauth.garmin.com/di-oauth2-service/oauth/token"` | Token endpoint to request and refresh access tokens from Garmin |
 | restSourceClients.garmin.deregistrationEndpoint | string | `"https://apis.garmin.com/wellness-api/rest/user/registration"` | Endpoint to deregister a user on Garmin to disable receiving push requests |
-| restSourceClients.garmin.clientId | string | `"Garmin-clientid"` | Garmin client id |
-| restSourceClients.garmin.clientSecret | string | `"Garmin-clientsecret"` | Garmin client secret |
-| restSourceClients.garmin.scope | string | `"activity heartrate sleep profile"` | Scopes for OAuth1 flow (not used in OAuth2 - Garmin manages scopes server-side for OAuth2) |
+| restSourceClients.garmin.clientId | string | `"Garmin-clientid"` | Garmin OAuth2 client id |
+| restSourceClients.garmin.clientSecret | string | `"Garmin-clientsecret"` | Garmin OAuth2 client secret |
 | restSourceClients.oura.enable | bool | `true` | set to true, if Oura client should be used |
 | restSourceClients.oura.sourceType | string | `"Oura"` | Type of the data sources |
 | restSourceClients.oura.authorizationEndpoint | string | `"https://cloud.ouraring.com/oauth/authorize"` | Authorization endpoint for Oura authentication and authorization |
@@ -156,7 +152,6 @@ A Helm chart for the backend application of RADAR-base Rest Sources Authorizer
 | restSourceClients.oura.clientId | string | `"Oura-clientid"` | Oura client id |
 | restSourceClients.oura.clientSecret | string | `"Oura-clientsecret"` | Oura client secret |
 | restSourceClients.oura.scope | string | `"daily session heartrate workout tag personal email spo2 ring_configuration"` | List of scopes of the data that should be collected from Oura. For details, please refer to https://cloud.ouraring.com/docs/authentication |
-| restSourceClients.oura.oauthVersion | string | `"OAUTH2"` | OAuth version to use: OAUTH2 for standard OAuth2 flow |
 | restSourceClients.huawei.enable | bool | `false` | set to true, if Huawei Health Kit client should be used |
 | restSourceClients.huawei.sourceType | string | `"Huawei"` | Type of the data sources |
 | restSourceClients.huawei.authorizationEndpoint | string | `"https://oauth-login.cloud.huawei.com/oauth2/v2/authorize"` | Authorization endpoint for Huawei ID authentication and authorization |
@@ -164,7 +159,6 @@ A Helm chart for the backend application of RADAR-base Rest Sources Authorizer
 | restSourceClients.huawei.clientId | string | `"Huawei-clientid"` | Huawei Health Kit app (client) id |
 | restSourceClients.huawei.clientSecret | string | `"Huawei-clientsecret"` | Huawei Health Kit app (client) secret |
 | restSourceClients.huawei.scope | string | `"https://www.huawei.com/healthkit/step.read https://www.huawei.com/healthkit/distance.read https://www.huawei.com/healthkit/calories.read https://www.huawei.com/healthkit/activity.read https://www.huawei.com/healthkit/activehours.read https://www.huawei.com/healthkit/activityrecord.read https://www.huawei.com/healthkit/dailyactivitysummary.read https://www.huawei.com/healthkit/strength.read https://www.huawei.com/healthkit/heartrate.read https://www.huawei.com/healthkit/hearthealth.read https://www.huawei.com/healthkit/oxygensaturation.read https://www.huawei.com/healthkit/pulmonary.read https://www.huawei.com/healthkit/stress.read https://www.huawei.com/healthkit/sleep.read https://www.huawei.com/healthkit/bloodglucose.read https://www.huawei.com/healthkit/bloodpressure.read https://www.huawei.com/healthkit/bodytemperature.read https://www.huawei.com/healthkit/bodyfat.read https://www.huawei.com/healthkit/heightweight.read https://www.huawei.com/healthkit/historydata.open.year"` | List of Health Kit scopes of the data that should be collected by the radar-huawei-connector, space separated. `openid` is prepended by the authorizer. `historydata.open.year` gives access to one year of history. For details, please refer to https://developer.huawei.com/consumer/en/doc/HMSCore-References/scope-mapping-0000001050071707 |
-| restSourceClients.huawei.oauthVersion | string | `"OAUTH2"` | OAuth version to use: OAUTH2 for standard OAuth2 flow |
 | restSourceClients.google.enable | bool | `true` | set to true, if Google Health client should be used |
 | restSourceClients.google.sourceType | string | `"GoogleHealth"` | Type of the data sources |
 | restSourceClients.google.authorizationEndpoint | string | `"https://accounts.google.com/o/oauth2/v2/auth"` | Authorization endpoint for Google authentication and authorization |
@@ -172,4 +166,3 @@ A Helm chart for the backend application of RADAR-base Rest Sources Authorizer
 | restSourceClients.google.clientId | string | `"Google-clientid"` | Google OAuth2 client id (from Google Cloud Console > APIs & Services > Credentials) |
 | restSourceClients.google.clientSecret | string | `"Google-clientsecret"` | Google OAuth2 client secret (from Google Cloud Console > APIs & Services > Credentials) |
 | restSourceClients.google.scope | string | `"https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly https://www.googleapis.com/auth/googlehealth.irn.readonly https://www.googleapis.com/auth/googlehealth.ecg.readonly https://www.googleapis.com/auth/googlehealth.settings.readonly https://www.googleapis.com/auth/googlehealth.location.readonly"` | List of scopes of the data that should be collected from Google Health. See https://developers.google.com/health/guides/authorization |
-| restSourceClients.google.oauthVersion | string | `"OAUTH2"` | OAuth version to use: OAUTH2 for standard OAuth2 flow with PKCE |

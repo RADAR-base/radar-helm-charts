@@ -10,7 +10,7 @@ metadata:
 data:
   healthcheck.sh: |
      #!/bin/sh
-     STATUS=$(curl -s --max-time 4 localhost:{{ .Values.service.port }}/push/integrations/health)
+     STATUS=$(curl -s --max-time 25 localhost:{{ .Values.service.port }}/push/integrations/health)
      if ! (echo "$STATUS" | grep -Fq '"kafka":{"status":"UP"'); then
        exit 1
      fi
@@ -57,9 +57,6 @@ data:
     pushIntegration:
       garmin:
         enabled: {{ .Values.garmin.enabled }}
-        {{- with .Values.garmin.oauthVersion }}
-        oauthVersion: {{ . }}
-        {{- end }}
         consumerKey: {{ .Values.garmin.consumerKey }}
         consumerSecret: {{ .Values.garmin.consumerSecret }}
         userRepositoryClass: {{ .Values.garmin.userRepositoryClass }}
@@ -105,7 +102,7 @@ data:
         googleCloudProjectId: {{ .Values.googlehealth.googleCloudProjectId | quote }}
 
         # --- Subscriber (deployment-wide; per-user subscriptions live in Rest Source Auth) ---
-        subscriberId: {{ .Values.googlehealth.subscriberId }}
+        subscriberId: {{ .Values.googlehealth.subscriberId | quote }}
         subscriberEndpointUri: {{ .Values.googlehealth.subscriberEndpointUri | quote }}
         subscriberSecret: {{ .Values.googlehealth.subscriberSecret | quote }}
         serviceAccountKeyPath: /etc/google/gha-service-account.json

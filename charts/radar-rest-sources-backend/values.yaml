@@ -166,7 +166,7 @@ livenessProbe:
   # -- Period seconds for livenessProbe
   periodSeconds: 30
   # -- Timeout seconds for livenessProbe
-  timeoutSeconds: 3
+  timeoutSeconds: 30
   # -- Success threshold for livenessProbe
   successThreshold: 1
   # -- Failure threshold for livenessProbe
@@ -181,9 +181,9 @@ readinessProbe:
   # -- Initial delay seconds for readinessProbe
   initialDelaySeconds: 5
   # -- Period seconds for readinessProbe
-  periodSeconds: 15
+  periodSeconds: 30
   # -- Timeout seconds for readinessProbe
-  timeoutSeconds: 3
+  timeoutSeconds: 30
   # -- Success threshold for readinessProbe
   successThreshold: 1
   # -- Failure threshold for readinessProbe
@@ -200,7 +200,7 @@ startupProbe:
   # -- Period seconds for startupProbe
   periodSeconds: 10
   # -- Timeout seconds for startupProbe
-  timeoutSeconds: 10
+  timeoutSeconds: 30
   # -- Success threshold for startupProbe
   successThreshold: 1
   # -- Failure threshold for startupProbe
@@ -220,20 +220,36 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: ingress-nginx
-  - from:
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
       podSelector:
         matchLabels:
           app.kubernetes.io/name: management-portal
-  - from:
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
       podSelector:
         matchLabels:
           app.kubernetes.io/name: radar-push-endpoint
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-fitbit-connector
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-oura-connector
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-self-enrolment-ui
   egress:
   - to:
     - ipBlock:
@@ -242,6 +258,16 @@ networkpolicy:
         - 10.0.0.0/8
         - 192.168.0.0/16
         - 172.16.0.0/12
+  - to:
+    - ipBlock:
+        cidr: 10.0.0.0/8
+    - ipBlock:
+        cidr: 172.16.0.0/12
+    - ipBlock:
+        cidr: 192.168.0.0/16
+    ports:
+      - port: 5432
+        protocol: TCP
   - to:
     - namespaceSelector:
         matchLabels:
@@ -255,12 +281,31 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: 'radar-redis'
+    # Needed for the RADAR-Kubernetes CI, where the radar-redis pods are labelled redis-radar
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis-radar
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
       podSelector:
         matchLabels:
           app.kubernetes.io/name: 'management-portal'
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: hydra
   - to:
     - namespaceSelector:
         matchLabels:
@@ -331,12 +376,12 @@ restSourceClientSubscriptions:
     googleCloudProjectId: ""
     # -- Subscriber id the per-user subscriptions hang off. MUST match `googlehealth.subscriberId` in the
     # radar-push-endpoint chart, which registers that subscriber.
-    subscriberId: "radar-pep"
+    subscriberId: ""
     # -- How often, in minutes, the background reconcile compares local state against Google's subscriptions
     reconcileIntervalMinutes: 5
     # -- If a single reconcile pass would delete more orphaned subscriptions than this, it skips deletion and
     # warns instead. Zero or less disables the cap.
-    reconcileMaxDeletesPerPass: 50
+    reconcileMaxDeletesPerPass: 20
     # -- Google service-account JSON used to manage the subscriptions. Without it, subscription management
     # stays inactive. The chart mounts it at a fixed path, so only the key itself is configurable.
     serviceAccountKey: ""
@@ -398,30 +443,22 @@ restSourceClients:
     clientSecret:
     # -- List of scopes of the data that should be collected from Fitbit. For details, please refer to https://dev.fitbit.com/build/reference/web-api/developer-guide/application-design/#Scopes
     scope: activity heartrate sleep profile
-    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow
-    oauthVersion: OAUTH2
 
   garmin:
     # -- set to true, if Garmin client should be used
     enable: false
     # -- Type of the data sources
     sourceType: Garmin
-    # -- OAuth version to use: OAUTH2 for PKCE flow, OAUTH1 for legacy flow. OAuth1 will be retired on 12/31/2026.
-    oauthVersion: OAUTH1
-    # -- Pre authorization endpoint to get request token (OAuth1 only, ignored when oauthVersion is OAUTH2)
-    preAuthorizationEndpoint: https://connectapi.garmin.com/oauth-service/oauth/request_token
-    # -- Authorization endpoint for Garmin authentication. For OAuth2: oauth2Confirm, for OAuth1: oauthConfirm
+    # -- Authorization endpoint for Garmin OAuth2 (PKCE) authentication
     authorizationEndpoint: https://connect.garmin.com/oauth2Confirm
-    # -- Token endpoint to request access-token from Garmin. For OAuth2: di-oauth2-service, for OAuth1: oauth-service
+    # -- Token endpoint to request and refresh access tokens from Garmin
     tokenEndpoint: https://diauth.garmin.com/di-oauth2-service/oauth/token
     # -- Endpoint to deregister a user on Garmin to disable receiving push requests
     deregistrationEndpoint: https://apis.garmin.com/wellness-api/rest/user/registration
-    # -- Garmin client id
+    # -- Garmin OAuth2 client id
     clientId: Garmin-clientid
-    # -- Garmin client secret
+    # -- Garmin OAuth2 client secret
     clientSecret: Garmin-clientsecret
-    # -- Scopes for OAuth1 flow (not used in OAuth2 - Garmin manages scopes server-side for OAuth2)
-    scope: activity heartrate sleep profile
 
   oura:
     # -- set to true, if Oura client should be used
@@ -439,8 +476,45 @@ restSourceClients:
     clientSecret: Oura-clientsecret
     # -- List of scopes of the data that should be collected from Oura. For details, please refer to https://cloud.ouraring.com/docs/authentication
     scope: daily session heartrate workout tag personal email spo2 ring_configuration
-    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow
-    oauthVersion: OAUTH2
+
+  huawei:
+    # -- set to true, if Huawei Health Kit client should be used
+    enable: false
+    # -- Type of the data sources
+    sourceType: Huawei
+    # -- Authorization endpoint for Huawei ID authentication and authorization
+    authorizationEndpoint: https://oauth-login.cloud.huawei.com/oauth2/v2/authorize
+    # -- Token endpoint to request access-token from Huawei
+    tokenEndpoint: https://oauth-login.cloud.huawei.com/oauth2/v3/token
+    # -- Huawei Health Kit app (client) id
+    clientId: Huawei-clientid
+    # -- Huawei Health Kit app (client) secret
+    clientSecret: Huawei-clientsecret
+    # -- List of Health Kit scopes of the data that should be collected by the radar-huawei-connector,
+    # space separated. `openid` is prepended by the authorizer. `historydata.open.year` gives access
+    # to one year of history. For details, please refer to
+    # https://developer.huawei.com/consumer/en/doc/HMSCore-References/scope-mapping-0000001050071707
+    scope: >-
+      https://www.huawei.com/healthkit/step.read
+      https://www.huawei.com/healthkit/distance.read
+      https://www.huawei.com/healthkit/calories.read
+      https://www.huawei.com/healthkit/activity.read
+      https://www.huawei.com/healthkit/activehours.read
+      https://www.huawei.com/healthkit/activityrecord.read
+      https://www.huawei.com/healthkit/dailyactivitysummary.read
+      https://www.huawei.com/healthkit/strength.read
+      https://www.huawei.com/healthkit/heartrate.read
+      https://www.huawei.com/healthkit/hearthealth.read
+      https://www.huawei.com/healthkit/oxygensaturation.read
+      https://www.huawei.com/healthkit/pulmonary.read
+      https://www.huawei.com/healthkit/stress.read
+      https://www.huawei.com/healthkit/sleep.read
+      https://www.huawei.com/healthkit/bloodglucose.read
+      https://www.huawei.com/healthkit/bloodpressure.read
+      https://www.huawei.com/healthkit/bodytemperature.read
+      https://www.huawei.com/healthkit/bodyfat.read
+      https://www.huawei.com/healthkit/heightweight.read
+      https://www.huawei.com/healthkit/historydata.open.year
 
   huawei:
     # -- set to true, if Huawei Health Kit client should be used
@@ -498,5 +572,3 @@ restSourceClients:
     clientSecret: Google-clientsecret
     # -- List of scopes of the data that should be collected from Google Health. See https://developers.google.com/health/guides/authorization
     scope: https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly https://www.googleapis.com/auth/googlehealth.irn.readonly https://www.googleapis.com/auth/googlehealth.ecg.readonly https://www.googleapis.com/auth/googlehealth.settings.readonly https://www.googleapis.com/auth/googlehealth.location.readonly
-    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow with PKCE
-    oauthVersion: OAUTH2

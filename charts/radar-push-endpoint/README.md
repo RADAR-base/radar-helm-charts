@@ -3,7 +3,7 @@
 # radar-push-endpoint
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/radar-push-endpoint)](https://artifacthub.io/packages/helm/radar-base/radar-push-endpoint)
 
-![Version: 0.6.9](https://img.shields.io/badge/Version-0.6.9-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.4.0](https://img.shields.io/badge/AppVersion-0.4.0-informational?style=flat-square)
+![Version: 0.7.2](https://img.shields.io/badge/Version-0.7.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.1.0](https://img.shields.io/badge/AppVersion-1.1.0-informational?style=flat-square)
 
 A Helm chart for RADAR-base Push Endpoint. REST Gateway to Kafka, for incoming data from Push or Subscription based WEB APIs. It performs authentication, authorization and content validation. For more details of the configurations, see https://github.com/RADAR-base/RADAR-PushEndpoint.
 
@@ -91,21 +91,21 @@ A Helm chart for RADAR-base Push Endpoint. REST Gateway to Kafka, for incoming d
 | livenessProbe.enabled | bool | `true` | Enable livenessProbe |
 | livenessProbe.initialDelaySeconds | int | `5` | Initial delay seconds for livenessProbe |
 | livenessProbe.periodSeconds | int | `30` | Period seconds for livenessProbe |
-| livenessProbe.timeoutSeconds | int | `5` | Timeout seconds for livenessProbe |
+| livenessProbe.timeoutSeconds | int | `30` | Timeout seconds for livenessProbe |
 | livenessProbe.successThreshold | int | `1` | Success threshold for livenessProbe |
 | livenessProbe.failureThreshold | int | `3` | Failure threshold for livenessProbe |
 | customReadinessProbe | object | `{}` | Custom readinessProbe that overrides the default one |
 | readinessProbe.enabled | bool | `true` | Enable readinessProbe |
 | readinessProbe.initialDelaySeconds | int | `5` | Initial delay seconds for readinessProbe |
 | readinessProbe.periodSeconds | int | `30` | Period seconds for readinessProbe |
-| readinessProbe.timeoutSeconds | int | `5` | Timeout seconds for readinessProbe |
+| readinessProbe.timeoutSeconds | int | `30` | Timeout seconds for readinessProbe |
 | readinessProbe.successThreshold | int | `1` | Success threshold for readinessProbe |
 | readinessProbe.failureThreshold | int | `3` | Failure threshold for readinessProbe |
 | customStartupProbe | object | `{}` | Custom startupProbe that overrides the default one |
 | startupProbe.enabled | bool | `true` | Enable startupProbe |
 | startupProbe.initialDelaySeconds | int | `5` | Initial delay seconds for startupProbe |
 | startupProbe.periodSeconds | int | `10` | Period seconds for startupProbe |
-| startupProbe.timeoutSeconds | int | `10` | Timeout seconds for startupProbe |
+| startupProbe.timeoutSeconds | int | `30` | Timeout seconds for startupProbe |
 | startupProbe.successThreshold | int | `1` | Success threshold for startupProbe |
 | startupProbe.failureThreshold | int | `30` | Failure threshold for startupProbe |
 | serviceMonitor.enabled | bool | `true` | Enable metrics to be collected via Prometheus-operator |
@@ -133,7 +133,6 @@ A Helm chart for RADAR-base Push Endpoint. REST Gateway to Kafka, for incoming d
 | cc.schemaRegistryApiKey | string | `"srApiKey"` | Confluent Cloud schema registry API key |
 | cc.schemaRegistryApiSecret | string | `"srApiSecret"` | Confluent Cloud schema registry API secret |
 | garmin.enabled | bool | `true` | Whether to enable Garmin endpoints |
-| garmin.oauthVersion | string | `""` | OAuth version to use: "oauth2" for PKCE flow, "oauth1" for legacy flow. Only understood by PushEndpoint builds that carry the Garmin OAuth2 migration; other builds reject the unknown key and refuse to start, so leave this empty to omit it from the config entirely. |
 | garmin.consumerKey | string | `"consumerKey"` | Consumer key for you application in Garmin Health API developer portal |
 | garmin.consumerSecret | string | `"consumerSecret"` | Consumer secret for you application in Garmin Health API developer portal |
 | garmin.userRepositoryClass | string | `"org.radarbase.push.integration.garmin.user.GarminServiceUserRepository"` | The user repository to use for getting list of users and their authorization information |
@@ -164,7 +163,7 @@ A Helm chart for RADAR-base Push Endpoint. REST Gateway to Kafka, for incoming d
 | googlehealth.userRepositoryTokenUrl | string | `"http://management-portal:8080/managementportal/oauth/token"` | The token URL to authenticate against the user repository |
 | googlehealth.apiBaseUrl | string | `"https://health.googleapis.com/v4"` | Base URL of the Google Health API |
 | googlehealth.googleCloudProjectId | string | `""` | Google Cloud project that owns the Health API subscriber. Required when `googlehealth.enabled` is true. |
-| googlehealth.subscriberId | string | `"radar-pep"` | Subscriber id registered with Google. MUST be unique per deployment (e.g. radar-pep-stage) and MUST match `googleHealth.subscriberId` in the radar-rest-sources-backend chart, which hangs the per-user subscriptions off this subscriber. |
+| googlehealth.subscriberId | string | `""` | Subscriber id registered with Google. MUST be unique per deployment (e.g. radar-pep-stage) and MUST match `googleHealth.subscriberId` in the radar-rest-sources-backend chart, which hangs the per-user subscriptions off this subscriber. |
 | googlehealth.subscriberEndpointUri | string | `""` | Publicly reachable URL Google delivers webhook PINGs to, e.g. https://<serverName>/push-endpoint/googlehealth/notifications |
 | googlehealth.subscriberSecret | string | `""` | 32+ byte random string. Google echoes it back as the Authorization header on every PING. |
 | googlehealth.subscriptionCreatePolicy | string | `"MANUAL"` | How Google creates per-user subscriptions for this subscriber (MANUAL or AUTOMATIC). Keep MANUAL: the Rest Source Auth backend creates and deletes the subscriptions explicitly. |
