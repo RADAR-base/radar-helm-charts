@@ -316,6 +316,53 @@ graylog:
     ## An URL path
     path: /
 
+  ## Gateway API HTTPRoute for the Graylog web UI (alternative to the ingress above)
+  ## ref: https://gateway-api.sigs.k8s.io/
+  ##
+  gatewayAPI:
+    ## If true, a Gateway API HTTPRoute will be created for the Graylog web UI
+    ##
+    enabled: false
+
+    ## Annotations to add to the HTTPRoute
+    ##
+    annotations: {}
+
+    ## Name/namespace of the Gateway that the HTTPRoute attaches to.
+    ## The Gateway itself is a shared resource and must be created separately (not by this chart).
+    ##
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+
+    ## HTTPRoute hostnames. Must be provided if gatewayAPI is enabled.
+    ##
+    hostnames: []
+    #  - graylog.yourdomain.com
+
+    ## Listener port/sectionName on the Gateway that the main (HTTPS) route attaches to
+    ##
+    https:
+      port: 443
+      sectionName: ""
+
+    ## Path match type (PathPrefix, Exact or RegularExpression) and value
+    ##
+    pathType: PathPrefix
+    path: /
+
+    ## Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier)
+    ##
+    filters: []
+
+    ## HTTP->HTTPS redirect route (equivalent to the ingress's implicit TLS redirect)
+    ##
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+
   istio:
     ## If true, Graylog server Istio Ingress Gateway will be created
     ##

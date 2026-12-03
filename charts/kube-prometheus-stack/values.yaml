@@ -1,6 +1,82 @@
 nginx_auth: |
   test:$2y$05$/okvi.SPEUOHzFuW/lao0ejB.2XBQMDw2pNVxag8R.nKVr5Y/7pGm
 
+## Gateway API HTTPRoutes for Alertmanager, Grafana and Prometheus (alternative
+## to the ingress resources configured under kube-prometheus-stack.*.ingress below)
+## ref: https://gateway-api.sigs.k8s.io/
+##
+gatewayAPI:
+  alertmanager:
+    # -- If true, a Gateway API HTTPRoute will be created for Alertmanager
+    enabled: false
+    annotations: {}
+    # -- Name/namespace of the Gateway that the HTTPRoute attaches to. The
+    # Gateway itself is a shared resource and must be created separately (not by this chart).
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    # -- HTTPRoute hostnames. Templated against the top-level Values, so
+    # `kube-prometheus-stack.server_name` can be reused the same way the ingress hosts do.
+    hostnames:
+      - 'alertmanager.{{ (index .Values "kube-prometheus-stack" "server_name") }}'
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    path: /
+    # -- Port of the kube-prometheus-stack-alertmanager Service
+    port: 9093
+    filters: []
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+  grafana:
+    # -- If true, a Gateway API HTTPRoute will be created for Grafana
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames:
+      - 'grafana.{{ (index .Values "kube-prometheus-stack" "server_name") }}'
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    path: /
+    # -- Port of the kube-prometheus-stack-grafana Service
+    port: 80
+    filters: []
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+  prometheus:
+    # -- If true, a Gateway API HTTPRoute will be created for Prometheus
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames:
+      - 'prometheus.{{ (index .Values "kube-prometheus-stack" "server_name") }}'
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    path: /
+    # -- Port of the kube-prometheus-stack-prometheus Service
+    port: 9090
+    filters: []
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+
 kube-prometheus-stack:
 
   # -- domain name of the server
