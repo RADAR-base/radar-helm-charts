@@ -39,35 +39,6 @@ hydra:
           hosts:
             - '{{ .Values.server_name }}'
 
-  gatewayAPI:
-    admin:
-      enabled: false
-      parentRef:
-        name: radar-base-k8s-gateway
-      hostnames:
-        - '{{ .Values.server_name }}'
-      path: /admin/hydra
-      pathType: PathPrefix
-      filters:
-        - type: URLRewrite
-          urlRewrite:
-            path:
-              type: ReplacePrefixMatch
-              replacePrefixMatch: /admin
-    public:
-      enabled: false
-      parentRef:
-        name: radar-base-k8s-gateway
-      hostnames:
-        - '{{ .Values.server_name }}'
-      path: /hydra
-      pathType: PathPrefix
-      filters:
-        - type: URLRewrite
-          urlRewrite:
-            path:
-              type: ReplacePrefixMatch
-              replacePrefixMatch: /
   hydra:
     automigration:
       enabled: true
@@ -125,6 +96,66 @@ hydra:
 
   maester:
     enabled: false
+
+## Gateway API HTTPRoutes for the Hydra public and admin endpoints (alternative
+## to the ingress resources configured under hydra.ingress above).
+## Rendered by this chart's own templates (not the vendored hydra/ dependency),
+## so the hydra/ chart stays identical to upstream.
+## ref: https://gateway-api.sigs.k8s.io/
+##
+gatewayAPI:
+  public:
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames:
+      - '{{ .Values.hydra.server_name }}'
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    path: /hydra
+    # -- Port of the radar-hydra-public Service
+    port: 4444
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+  admin:
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames:
+      - '{{ .Values.hydra.server_name }}'
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    path: /admin/hydra
+    # -- Port of the radar-hydra-admin Service
+    port: 4445
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /admin
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
 
 hydra_server_url: "http://radar-hydra-public:4444"
 hydra_admin_url: "http://radar-hydra-admin:4445/admin"

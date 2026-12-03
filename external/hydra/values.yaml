@@ -122,46 +122,6 @@ ingress:
 #        - api.hydra.local
 #      - secretName: hydra-api-example-tls
 
-gatewayAPI:
-  public:
-    enabled: false
-    annotations: {}
-    parentRef:
-      name: radar-base-k8s-gateway
-      namespace: ""
-    hostnames:
-      - public.hydra.localhost
-    https:
-      port: 443
-      sectionName: ""
-    pathType: PathPrefix
-    path: /
-    filters: []
-    httpsRedirect:
-      enabled: true
-      port: 80
-      sectionName: ""
-      statusCode: 301
-  admin:
-    enabled: false
-    annotations: {}
-    parentRef:
-      name: radar-base-k8s-gateway
-      namespace: ""
-    hostnames:
-      - admin.hydra.localhost
-    https:
-      port: 443
-      sectionName: ""
-    pathType: PathPrefix
-    path: /
-    filters: []
-    httpsRedirect:
-      enabled: true
-      port: 80
-      sectionName: ""
-      statusCode: 301
-
 ## -- Configure ORY Hydra itself
 hydra:
   # -- Ability to override the entrypoint of hydra container
