@@ -804,3 +804,35 @@ airflow:
       # should be "" if dags are at repo root
       subPath: "airflow-dynamic-config/"
       period: 5s
+
+## Gateway API HTTPRoute for the Airflow API Server UI (alternative to the
+## ingress resource configured under airflow.ingress.apiServer above).
+## Rendered by this chart's own templates (not the vendored airflow/ dependency),
+## so the airflow/ chart stays identical to upstream.
+## ref: https://gateway-api.sigs.k8s.io/
+##
+gatewayAPI:
+  # -- Enable a Gateway API HTTPRoute for the Airflow API Server (alternative to ingress)
+  enabled: false
+  annotations: {}
+  # -- Name/namespace of the Gateway that the HTTPRoute attaches to. The
+  # Gateway itself is a shared resource and must be created separately (not by this chart).
+  parentRef:
+    name: radar-base-k8s-gateway
+    namespace: ""
+  # -- HTTPRoute hostnames. Must be provided if gatewayAPI.enabled is true
+  hostnames:
+    - airflow.localhost
+  https:
+    port: 443
+    sectionName: ""
+  pathType: PathPrefix
+  path: /
+  # -- Port of the radar-airflow-api-server Service
+  port: 8080
+  filters: []
+  httpsRedirect:
+    enabled: true
+    port: 80
+    sectionName: ""
+    statusCode: 301
