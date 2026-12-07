@@ -233,14 +233,6 @@ connectors:
       "connect.s3.aws.access.key": ""
       "connect.s3.aws.secret.key": ""
     initialOffsets: []
-    # -- Optional ISO 8601 time (e.g. `2026-11-30T00:00:00Z`). When the connector is first
-    # created, the bucket is listed and every source partition is seeded at its newest
-    # file last modified before this time, so only files uploaded later are read; entries
-    # in `initialOffsets` take precedence. Partitions are derived the way the connector's
-    # partition discovery creates them (`connect.s3.source.partition.search.recurse.levels`
-    # and `...excludes`). Requires `connect.s3.aws.auth.mode: Credentials`. Seeded files
-    # are assumed to hold one record each: for files with more records the rest of each
-    # seeded file is read once more. Only applied when the connector does not yet exist.
     startFromTimestamp: ""
 
 # -- Network policy defines who can access this application and who this application has access to
