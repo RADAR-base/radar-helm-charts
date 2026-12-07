@@ -83,6 +83,50 @@ ingress:
     # -- TLS Secret Name
     secretName: radar-base-tls
 
+gatewayAPI:
+  # -- Enable Gateway API HTTPRoute resource (alternative to ingress). Opt-in:
+  # requires the Gateway API CRDs and a Gateway controller to be installed.
+  # NOTE: the ingress's cookie-based session affinity (nginx.ingress.kubernetes.io/affinity
+  # and related session-cookie-* annotations) has no HTTPRoute-annotation equivalent and is
+  # NOT replicated here; Gateway API session persistence is a separate, still-experimental field.
+  enabled: false
+  # -- Annotations to add to the HTTPRoute
+  annotations: {}
+  # -- Parent Gateway that the HTTPRoute attaches to. The Gateway itself is a shared
+  # resource and must be created separately (not by this chart).
+  parentRef:
+    # -- Name of the Gateway
+    name: radar-base-k8s-gateway
+    # -- Namespace of the Gateway (defaults to the release namespace when empty)
+    namespace: ""
+  # -- Hostnames the HTTPRoutes accept requests for (must intersect the Gateway
+  # listener hostnames). String values support Helm templating (tpl); defaults to
+  # serverName so deployments override it the same way as ingress.hosts.
+  hostnames:
+    - "{{ .Values.serverName }}"
+  # -- HTTPS listener on the Gateway that the main route attaches to
+  https:
+    # -- Listener port (empty attaches to all matching listeners)
+    port: 443
+    # -- Listener sectionName on the Gateway (optional)
+    sectionName: ""
+  # -- Path match type (PathPrefix, Exact or RegularExpression)
+  pathType: PathPrefix
+  # -- Path to match within the URL structure
+  path: /rest-sources/backend
+  # -- Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier)
+  filters: []
+  # -- HTTP->HTTPS redirect route (equivalent to nginx force-TLS behaviour)
+  httpsRedirect:
+    # -- Enable a second HTTPRoute that 301-redirects HTTP traffic to HTTPS
+    enabled: true
+    # -- HTTP listener port on the Gateway to attach the redirect to
+    port: 80
+    # -- Listener sectionName on the Gateway (optional)
+    sectionName: ""
+    # -- Redirect HTTP status code
+    statusCode: 301
+
 resources:
   # We usually recommend not to specify default resources and to leave this as a conscious
   # choice for the user. This also increases chances charts run on environments with little
@@ -273,10 +317,53 @@ postgres:
     enabled: false
     keystorepassword: keystorepassword
 
+# Per-user Google Health webhook subscriptions. The subscriber they hang off is registered by the
+# Push Endpoint (radar-push-endpoint chart), which receives the webhooks; only the per-user
+# subscriptions are created, deleted and reconciled here.
+restSourceClientSubscriptions:
+  googlehealth:
+    # -- Master switch for per-user subscription management, without having to unset the service account
+    enabled: true
+    # -- Base URL of the Google Health API
+    apiBaseUrl: "https://health.googleapis.com/v4"
+    # -- Google Cloud project that owns the Health API subscriber. Required when
+    # `restSourceClientSubscriptions.googlehealth.enabled` is true.
+    googleCloudProjectId: ""
+    # -- Subscriber id the per-user subscriptions hang off. MUST match `googlehealth.subscriberId` in the
+    # radar-push-endpoint chart, which registers that subscriber.
+    subscriberId: "radar-pep"
+    # -- How often, in minutes, the background reconcile compares local state against Google's subscriptions
+    reconcileIntervalMinutes: 5
+    # -- If a single reconcile pass would delete more orphaned subscriptions than this, it skips deletion and
+    # warns instead. Zero or less disables the cap.
+    reconcileMaxDeletesPerPass: 50
+    # -- Google service-account JSON used to manage the subscriptions. Without it, subscription management
+    # stays inactive. The chart mounts it at a fixed path, so only the key itself is configurable.
+    serviceAccountKey: ""
+    # With helmfile, this can be set in a production.yaml.gotmpl
+    # file by setting
+    #   serviceAccountKey: {{ readFile "etc/radar-rest-sources-backend/gha-service-account.json" | quote }}
+    # -- Data types each per-user subscription subscribes to. MUST stay identical to
+    # `googlehealth.triggerDataTypes` in the radar-push-endpoint chart, which configures the shared subscriber
+    # these subscriptions hang off — a type present here but not there never yields a webhook trigger. Only
+    # valid trigger types may be listed; anything else makes Google reject the create outright.
+    dataTypes:
+      - steps
+      - heart-rate
+      - heart-rate-variability
+      - daily-resting-heart-rate
+      - respiratory-rate-sleep-summary
+      - daily-sleep-temperature-derivations
+      - sleep
+      - exercise
+      - floors
+      - sedentary-period
+      - activity-level
+
 # Redis synchronization configuration
 redis:
   # -- URI of the redis database
-  uri: redis://radar-redis-replication-headless:6379
+  uri: redis://radar-redis-replication-master:6379
 
 # -- Resolvable server name, needed to find the advertised URL and callback URL
 serverName: localhost
@@ -311,25 +398,29 @@ restSourceClients:
     clientSecret:
     # -- List of scopes of the data that should be collected from Fitbit. For details, please refer to https://dev.fitbit.com/build/reference/web-api/developer-guide/application-design/#Scopes
     scope: activity heartrate sleep profile
+    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow
+    oauthVersion: OAUTH2
 
   garmin:
     # -- set to true, if Garmin client should be used
     enable: false
     # -- Type of the data sources
     sourceType: Garmin
-    # -- Pre authorization endpoint to get request token in OAuth 1.0 terminology
+    # -- OAuth version to use: OAUTH2 for PKCE flow, OAUTH1 for legacy flow. OAuth1 will be retired on 12/31/2026.
+    oauthVersion: OAUTH1
+    # -- Pre authorization endpoint to get request token (OAuth1 only, ignored when oauthVersion is OAUTH2)
     preAuthorizationEndpoint: https://connectapi.garmin.com/oauth-service/oauth/request_token
-    # -- Authorization endpoint to get oauth confirmation in OAuth 1.0 terminology
-    authorizationEndpoint: https://connect.garmin.com/oauthConfirm
-    # -- Endpoint to deregister a user on garmin to disable receiving push requests
-    deregistrationEndpoint: https://healthapi.garmin.com/wellness-api/rest/user/registration
-     # -- Token endpoint to request access-token from Garmin
-    tokenEndpoint: https://connectapi.garmin.com/oauth-service/oauth/access_token
+    # -- Authorization endpoint for Garmin authentication. For OAuth2: oauth2Confirm, for OAuth1: oauthConfirm
+    authorizationEndpoint: https://connect.garmin.com/oauth2Confirm
+    # -- Token endpoint to request access-token from Garmin. For OAuth2: di-oauth2-service, for OAuth1: oauth-service
+    tokenEndpoint: https://diauth.garmin.com/di-oauth2-service/oauth/token
+    # -- Endpoint to deregister a user on Garmin to disable receiving push requests
+    deregistrationEndpoint: https://apis.garmin.com/wellness-api/rest/user/registration
     # -- Garmin client id
     clientId: Garmin-clientid
     # -- Garmin client secret
     clientSecret: Garmin-clientsecret
-    # -- List of scopes of the data that should be collected from Garmin.
+    # -- Scopes for OAuth1 flow (not used in OAuth2 - Garmin manages scopes server-side for OAuth2)
     scope: activity heartrate sleep profile
 
   oura:
@@ -348,3 +439,23 @@ restSourceClients:
     clientSecret: Oura-clientsecret
     # -- List of scopes of the data that should be collected from Oura. For details, please refer to https://cloud.ouraring.com/docs/authentication
     scope: daily session heartrate workout tag personal email spo2 ring_configuration
+    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow
+    oauthVersion: OAUTH2
+
+  google:
+    # -- set to true, if Google Health client should be used
+    enable: true
+    # -- Type of the data sources
+    sourceType: GoogleHealth
+    # -- Authorization endpoint for Google authentication and authorization
+    authorizationEndpoint: https://accounts.google.com/o/oauth2/v2/auth
+    # -- Token endpoint to request access-token from Google
+    tokenEndpoint: https://oauth2.googleapis.com/token
+    # -- Google OAuth2 client id (from Google Cloud Console > APIs & Services > Credentials)
+    clientId: Google-clientid
+    # -- Google OAuth2 client secret (from Google Cloud Console > APIs & Services > Credentials)
+    clientSecret: Google-clientsecret
+    # -- List of scopes of the data that should be collected from Google Health. See https://developers.google.com/health/guides/authorization
+    scope: https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly https://www.googleapis.com/auth/googlehealth.irn.readonly https://www.googleapis.com/auth/googlehealth.ecg.readonly https://www.googleapis.com/auth/googlehealth.settings.readonly https://www.googleapis.com/auth/googlehealth.location.readonly
+    # -- OAuth version to use: OAUTH2 for standard OAuth2 flow with PKCE
+    oauthVersion: OAUTH2
