@@ -91,6 +91,10 @@ A Helm chart for Airflow used by RADAR-base
 | airflow.data.brokerUrlSecretAnnotations | object | `{}` |  |
 | airflow.workers.replicas | int | `1` |  |
 | airflow.workers.kubernetes.resources | object | `{}` |  |
+| airflow.workers.logGroomerSidecar.enabled | bool | `true` |  |
+| airflow.workers.logGroomerSidecar.retentionDays | int | `5` |  |
+| airflow.workers.logGroomerSidecar.frequencyMinutes | int | `15` |  |
+| airflow.workers.logGroomerSidecar.maxSizePercent | int | `80` |  |
 | airflow.scheduler.enabled | bool | `true` |  |
 | airflow.scheduler.replicas | int | `1` |  |
 | airflow.createUserJob.enabled | bool | `true` |  |
@@ -112,6 +116,10 @@ A Helm chart for Airflow used by RADAR-base
 | airflow.apiServer.hpa.behavior | object | `{}` |  |
 | airflow.triggerer.enabled | bool | `true` |  |
 | airflow.triggerer.replicas | int | `1` |  |
+| airflow.triggerer.logGroomerSidecar.enabled | bool | `true` |  |
+| airflow.triggerer.logGroomerSidecar.retentionDays | int | `5` |  |
+| airflow.triggerer.logGroomerSidecar.frequencyMinutes | int | `15` |  |
+| airflow.triggerer.logGroomerSidecar.maxSizePercent | int | `80` |  |
 | airflow.dagProcessor.enabled | string | `nil` |  |
 | airflow.dagProcessor.dagBundleConfigList[0].name | string | `"dags-folder"` |  |
 | airflow.dagProcessor.dagBundleConfigList[0].classpath | string | `"airflow.dag_processing.bundles.local.LocalDagBundle"` |  |

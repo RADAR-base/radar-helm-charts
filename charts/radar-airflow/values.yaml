@@ -185,6 +185,12 @@ airflow:
     kubernetes:
       resources: {}
 
+    logGroomerSidecar:
+      enabled: true
+      retentionDays: 5
+      frequencyMinutes: 15
+      maxSizePercent: 80
+
   # Airflow scheduler settings
   scheduler:
     enabled: true
@@ -238,6 +244,17 @@ airflow:
     enabled: true
     # Number of airflow triggerers in the deployment
     replicas: 1
+
+    # Log groomer sidecar: prunes logs on the triggerer's logs PVC so it cannot fill up.
+    logGroomerSidecar:
+      enabled: true
+      # Number of days to retain logs
+      retentionDays: 5
+      # Frequency to groom logs (in minutes)
+      frequencyMinutes: 15
+      # When logs exceed this percentage of the logs volume, retention is reduced one day
+      # at a time until usage drops below the limit. 0 = disabled.
+      maxSizePercent: 80
 
   # Airflow Dag Processor Config
   dagProcessor:
