@@ -4135,6 +4135,30 @@ entries:
   gateway-api:
   - apiVersion: v2
     appVersion: "1.0"
+    created: "2026-12-08T16:48:25.563446263Z"
+    dependencies:
+    - name: common
+      repository: https://radar-base.github.io/radar-helm-charts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    description: A Helm chart for a shared Gateway API Gateway (and listeners) used
+      as the cluster entrypoint. Services attach to it via HTTPRoutes. Requires the
+      Gateway API CRDs and a Gateway controller (e.g. NGINX Gateway Fabric) to be
+      installed.
+    digest: 7dafdc43b6d3d0e5513276141b641d26d238ebd9a2b9217b4b4d561c45806e16
+    maintainers:
+    - email: mani.thumu@kcl.ac.uk
+      name: Mani Thumu
+    name: gateway-api
+    sources:
+    - https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/gateway-api
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/gateway-api-0.1.1/gateway-api-0.1.1.tgz
+    version: 0.1.1
+  - apiVersion: v2
+    appVersion: "1.0"
     created: "2026-08-25T14:41:54.892577653Z"
     dependencies:
     - name: common
@@ -14836,6 +14860,29 @@ entries:
   radar-nifi:
   - apiVersion: v2
     appVersion: 1.16.0
+    created: "2026-12-08T16:48:25.831825508Z"
+    dependencies:
+    - name: common
+      repository: https://radar-base.github.io/radar-helm-charts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    - name: nifi-cluster
+      repository: file://../../external/nifi-cluster
+      version: 1.14.1
+    - condition: nifikop.enabled
+      name: nifikop
+      repository: file://../../external/nifikop
+      version: 1.14.1
+    description: A Helm chart for Kubernetes
+    digest: fdbe88f588dba7e989e2fc43d2c975a2fd332dd97cb62a2370c991644f323b99
+    name: radar-nifi
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-nifi-3.1.2/radar-nifi-3.1.2.tgz
+    version: 3.1.2
+  - apiVersion: v2
+    appVersion: 1.16.0
     created: "2026-11-10T16:39:37.028979859Z"
     dependencies:
     - name: common
@@ -25367,4 +25414,4 @@ entries:
     urls:
     - https://github.com/RADAR-base/radar-helm-charts/releases/download/velero-s3-deployment-0.1.0/velero-s3-deployment-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-02T06:58:08.576555794Z"
+generated: "2026-12-08T16:48:25.832850897Z"
