@@ -56,7 +56,7 @@ gateway:
     #   metallb.io/loadBalancerIPs: <IP>
   # -- Listeners exposed by the Gateway. Rendered as-is; string values support
   # Helm templating (tpl), so hostnames can reference other values.
-  # @default -- an HTTP (:80) and HTTPS (:443) listener, see values.yaml
+  # @default -- HTTP (:80) and HTTPS (:443) listeners for the base, dashboard, nifi, graylog, alertmanager, grafana, prometheus, airflow and minio hostnames, see values.yaml
   listeners:
     - name: http
       hostname: "{{ .Values.serverName }}"
@@ -72,3 +72,155 @@ gateway:
           - kind: Secret
             group: ""
             name: radar-base-tls
+    - name: http-dashboard
+      hostname: "dashboard.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-dashboard
+      hostname: "dashboard.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: radar-base-tls-dashboard
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http-nifi
+      hostname: "nifi.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-nifi
+      hostname: "nifi.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: radar-nifi-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http-graylog
+      hostname: "graylog.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-graylog
+      hostname: "graylog.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: radar-base-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http-alertmanager
+      hostname: "alertmanager.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-alertmanager
+      hostname: "alertmanager.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: radar-base-tls-alertmanager
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http-grafana
+      hostname: "grafana.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-grafana
+      hostname: "grafana.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: radar-base-tls-grafana
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http-prometheus
+      hostname: "prometheus.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-prometheus
+      hostname: "prometheus.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: radar-base-tls-prometheus
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http-airflow
+      hostname: "airflow.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-airflow
+      hostname: "airflow.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: airflow-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http-minio
+      hostname: "minio.{{ .Values.serverName }}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-minio
+      hostname: "minio.{{ .Values.serverName }}"
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: radar-base-tls
+      allowedRoutes:
+        namespaces:
+          from: Same
