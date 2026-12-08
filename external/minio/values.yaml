@@ -891,50 +891,6 @@ ingress:
   ##             name: http
   ##
   extraRules: []
-## Configure the Gateway API HTTPRoute resource that allows you to access the
-## MinIO&reg; Console (alternative to ingress above). Opt-in: requires the
-## Gateway API CRDs and a Gateway controller to be installed.
-##
-gatewayAPI:
-  ## @param gatewayAPI.enabled Enable Gateway API HTTPRoute resource for MinIO Console
-  ##
-  enabled: false
-  ## @param gatewayAPI.annotations Annotations to add to the HTTPRoute
-  ##
-  annotations: {}
-  ## @param gatewayAPI.parentRef.name Name of the Gateway that the HTTPRoute attaches to.
-  ## The Gateway itself is a shared resource and must be created separately (not by this chart).
-  ## @param gatewayAPI.parentRef.namespace Namespace of the Gateway (defaults to the release namespace when empty)
-  ##
-  parentRef:
-    name: radar-base-k8s-gateway
-    namespace: ""
-  ## @param gatewayAPI.https.port Listener port on the Gateway that the main route attaches to (empty attaches to all matching listeners)
-  ## @param gatewayAPI.https.sectionName Listener sectionName on the Gateway (optional)
-  ##
-  https:
-    port: 443
-    sectionName: ""
-  ## @param gatewayAPI.pathType Path match type (PathPrefix, Exact or RegularExpression)
-  ##
-  pathType: PathPrefix
-  ## @param gatewayAPI.path The Path to the MinIO&reg; Console
-  ##
-  path: /
-  ## @param gatewayAPI.filters Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier)
-  ##
-  filters: []
-  ## HTTP->HTTPS redirect route (equivalent to the ingress's implicit TLS redirect)
-  ## @param gatewayAPI.httpsRedirect.enabled Enable a second HTTPRoute that redirects HTTP traffic to HTTPS
-  ## @param gatewayAPI.httpsRedirect.port HTTP listener port on the Gateway to attach the redirect to
-  ## @param gatewayAPI.httpsRedirect.sectionName Listener sectionName on the Gateway (optional)
-  ## @param gatewayAPI.httpsRedirect.statusCode Redirect HTTP status code
-  ##
-  httpsRedirect:
-    enabled: true
-    port: 80
-    sectionName: ""
-    statusCode: 301
 ## Configure the ingress resource that allows you to access the
 ## MinIO&reg; API. Set up the URL
 ## ref: https://kubernetes.io/docs/concepts/services-networking/ingress/
@@ -1043,50 +999,6 @@ apiIngress:
   ##             name: http
   ##
   extraRules: []
-## Configure the Gateway API HTTPRoute resource that allows you to access the
-## MinIO&reg; API (alternative to apiIngress above). Opt-in: requires the
-## Gateway API CRDs and a Gateway controller to be installed.
-##
-apiGatewayAPI:
-  ## @param apiGatewayAPI.enabled Enable Gateway API HTTPRoute resource for MinIO API
-  ##
-  enabled: false
-  ## @param apiGatewayAPI.annotations Annotations to add to the HTTPRoute
-  ##
-  annotations: {}
-  ## @param apiGatewayAPI.parentRef.name Name of the Gateway that the HTTPRoute attaches to.
-  ## The Gateway itself is a shared resource and must be created separately (not by this chart).
-  ## @param apiGatewayAPI.parentRef.namespace Namespace of the Gateway (defaults to the release namespace when empty)
-  ##
-  parentRef:
-    name: radar-base-k8s-gateway
-    namespace: ""
-  ## @param apiGatewayAPI.https.port Listener port on the Gateway that the main route attaches to (empty attaches to all matching listeners)
-  ## @param apiGatewayAPI.https.sectionName Listener sectionName on the Gateway (optional)
-  ##
-  https:
-    port: 443
-    sectionName: ""
-  ## @param apiGatewayAPI.pathType Path match type (PathPrefix, Exact or RegularExpression)
-  ##
-  pathType: PathPrefix
-  ## @param apiGatewayAPI.path The Path to the MinIO&reg; API
-  ##
-  path: /
-  ## @param apiGatewayAPI.filters Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier)
-  ##
-  filters: []
-  ## HTTP->HTTPS redirect route (equivalent to the ingress's implicit TLS redirect)
-  ## @param apiGatewayAPI.httpsRedirect.enabled Enable a second HTTPRoute that redirects HTTP traffic to HTTPS
-  ## @param apiGatewayAPI.httpsRedirect.port HTTP listener port on the Gateway to attach the redirect to
-  ## @param apiGatewayAPI.httpsRedirect.sectionName Listener sectionName on the Gateway (optional)
-  ## @param apiGatewayAPI.httpsRedirect.statusCode Redirect HTTP status code
-  ##
-  httpsRedirect:
-    enabled: true
-    port: 80
-    sectionName: ""
-    statusCode: 301
 ## Network Policy configuration
 ## ref: https://kubernetes.io/docs/concepts/services-networking/network-policies/
 ##

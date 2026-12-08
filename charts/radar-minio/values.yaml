@@ -1,0 +1,54 @@
+# -- MinIO(R) Helm Chart configuration. Forwarded unchanged to the vendored
+# minio chart (external/minio).
+# @default -- check `values.yaml`
+minio: {}
+
+# -- Gateway API HTTPRoutes for the MinIO Console and API (alternative to
+# ingress). Both routes target the same Service (radar-minio) on different
+# named ports. Rendered by this chart's own templates (not the vendored
+# minio/ dependency), so the minio/ chart stays identical to upstream.
+# Opt-in: requires the Gateway API CRDs and a Gateway Controller to be
+# installed, and the shared parent Gateway to exist.
+gatewayAPI:
+  # -- Gateway API HTTPRoute for the MinIO Console
+  console:
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames: []
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    path: /
+    # -- Port of the minio-console named port on the radar-minio Service
+    port: 9001
+    filters: []
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+  # -- Gateway API HTTPRoute for the MinIO API
+  api:
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames: []
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    path: /
+    # -- Port of the minio-api named port on the radar-minio Service
+    port: 9000
+    filters: []
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301

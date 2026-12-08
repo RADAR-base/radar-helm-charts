@@ -1,0 +1,22 @@
+{{ template "common.header" . }}
+{{ template "chart.deprecationWarning" . }}
+
+{{ template "chart.badgesSection" . }}
+
+{{ template "chart.description" . }}
+
+{{ template "chart.homepageLine" . }}
+
+{{ template "minio.minio" . }}
+
+{{ template "chart.maintainersSection" . }}
+
+{{ template "chart.sourcesSection" . }}
+
+{{ template "common.prerequisites" . }}
+{{ template "common.gatewayapiprerequisite" (dict "Flag" "gatewayAPI.console.enabled") }}
+{{ template "common.gatewayapiprerequisite" (dict "Flag" "gatewayAPI.api.enabled") }}
+
+{{ template "chart.requirementsSection" . }}
+
+{{ template "chart.valuesSection" . }}

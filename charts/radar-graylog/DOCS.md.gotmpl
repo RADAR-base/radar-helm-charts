@@ -1,0 +1,7 @@
+{{ define "graylog.graylog" -}}
+## Graylog
+
+This chart deploys [Graylog](https://www.graylog.org) via a dependency to this chart. Configuration to the Graylog chart is passed via the `graylog:` key in the values.yaml file.
+Since the vendored Graylog chart itself nests its own configuration under a `graylog:` key, the full override path is `graylog.graylog.<key>` (e.g. `graylog.graylog.ingress.enabled`).
+Consult the [documentation](https://github.com/KongZ/charts/tree/master/graylog) of the Graylog chart for additional information on how to configure this service if needed.
+{{- end }}

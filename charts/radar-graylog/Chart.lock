@@ -1,0 +1,6 @@
+dependencies:
+- name: graylog
+  repository: file://../../external/graylog
+  version: 2.2.2
+digest: sha256:7b6c3f3714c1a188f8247aba7f265d549c4fc9551b1f3f095af065a1824225b4
+generated: "2026-12-08T16:22:14.486334Z"

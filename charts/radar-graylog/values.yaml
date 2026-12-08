@@ -1,0 +1,41 @@
+# -- Graylog Helm Chart configuration. Forwarded unchanged to the vendored
+# graylog chart (external/graylog). Since that chart nests its own values
+# under a `graylog:` key too, override paths look like `graylog.graylog.<key>`.
+# @default -- check `values.yaml`
+graylog: {}
+
+# -- Gateway API HTTPRoute for the Graylog web UI (alternative to ingress).
+# Rendered by this chart's own templates (not the vendored graylog/ dependency),
+# so the graylog/ chart stays identical to upstream. Opt-in: requires the
+# Gateway API CRDs and a Gateway Controller to be installed, and the shared
+# parent Gateway to exist.
+gatewayAPI:
+  # -- Enable the Gateway API HTTPRoute for the Graylog web UI
+  enabled: false
+  # -- Annotations to add to the HTTPRoute
+  annotations: {}
+  # -- Parent Gateway that the HTTPRoute attaches to. The Gateway itself is a
+  # shared resource and must be created separately (not by this chart).
+  parentRef:
+    name: radar-base-k8s-gateway
+    namespace: ""
+  # -- HTTPRoute hostnames. Must be provided if gatewayAPI.enabled is true
+  hostnames: []
+  # -- HTTPS listener on the Gateway that the main route attaches to
+  https:
+    port: 443
+    sectionName: ""
+  # -- Path match type (PathPrefix, Exact or RegularExpression)
+  pathType: PathPrefix
+  # -- Path to match
+  path: /
+  # -- Port of the radar-graylog-web Service
+  port: 9000
+  # -- Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier)
+  filters: []
+  # -- HTTP->HTTPS redirect route
+  httpsRedirect:
+    enabled: true
+    port: 80
+    sectionName: ""
+    statusCode: 301
