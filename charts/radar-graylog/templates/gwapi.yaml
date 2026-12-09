@@ -1,0 +1,92 @@
+{{- if .Values.gatewayAPI.enabled -}}
+{{- $gw := .Values.gatewayAPI -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-web
+  {{- if .Release.Namespace }}
+  namespace: {{ .Release.Namespace }}
+  {{- end }}
+  labels:
+    app.kubernetes.io/name: graylog
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: web
+  {{- with $gw.annotations }}
+  annotations:
+    {{- tpl (toYaml .) $ | nindent 4 }}
+  {{- end }}
+spec:
+  parentRefs:
+    - name: {{ $gw.parentRef.name }}
+      {{- with $gw.parentRef.namespace }}
+      namespace: {{ . | quote }}
+      {{- end }}
+      {{- with $gw.https.port }}
+      port: {{ . }}
+      {{- end }}
+      {{- with $gw.https.sectionName }}
+      sectionName: {{ . | quote }}
+      {{- end }}
+  {{- with $gw.hostnames }}
+  hostnames:
+    {{- range . }}
+    - {{ tpl . $ | quote }}
+    {{- end }}
+  {{- end }}
+  rules:
+    - matches:
+        - path:
+            type: {{ $gw.pathType | default "PathPrefix" }}
+            value: {{ $gw.path | quote }}
+      {{- with $gw.filters }}
+      filters:
+        {{- tpl (toYaml .) $ | nindent 8 }}
+      {{- end }}
+      backendRefs:
+        - name: {{ .Release.Name }}-web
+          port: {{ $gw.port }}
+{{- if $gw.httpsRedirect.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-web-http-redirect
+  {{- if .Release.Namespace }}
+  namespace: {{ .Release.Namespace }}
+  {{- end }}
+  labels:
+    app.kubernetes.io/name: graylog
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: web
+spec:
+  parentRefs:
+    - name: {{ $gw.parentRef.name }}
+      {{- with $gw.parentRef.namespace }}
+      namespace: {{ . | quote }}
+      {{- end }}
+      {{- with $gw.httpsRedirect.port }}
+      port: {{ . }}
+      {{- end }}
+      {{- with $gw.httpsRedirect.sectionName }}
+      sectionName: {{ . | quote }}
+      {{- end }}
+  {{- with $gw.hostnames }}
+  hostnames:
+    {{- range . }}
+    - {{ tpl . $ | quote }}
+    {{- end }}
+  {{- end }}
+  rules:
+    - matches:
+        - path:
+            type: {{ $gw.pathType | default "PathPrefix" }}
+            value: {{ $gw.path | quote }}
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: {{ $gw.httpsRedirect.statusCode | default 301 }}
+{{- end }}
+{{- end }}

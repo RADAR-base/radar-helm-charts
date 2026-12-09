@@ -1,0 +1,18 @@
+apiVersion: v2
+appVersion: "2024.8.3"
+description: A MinIO(R) Helm chart for RADAR-base. MinIO is an object storage server, compatible with Amazon S3 cloud storage service, mainly used for storing unstructured data (such as photos, videos, log files, etc.).
+name: radar-minio
+home: https://radar-base.org
+icon: http://radar-base.org/wp-content/uploads/2022/09/Logo_RADAR-Base-RGB.png
+sources:
+- https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-minio
+version: 0.1.0
+maintainers:
+  - email: pim@thehyve.nl
+    name: Pim van Nierop
+    url: https://www.thehyve.nl/experts/pim-van-nierop
+type: application
+dependencies:
+- name: minio
+  version: 14.6.32
+  repository: file://../../external/minio

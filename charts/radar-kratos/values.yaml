@@ -392,3 +392,67 @@ kratos:
       averageUtilization: 80
     # -- Target Memory utilization percentage
     targetMemory: {}
+
+## Gateway API HTTPRoutes for the Kratos public and admin endpoints (alternative
+## to the ingress resources configured under kratos.ingress above).
+## Rendered by this chart's own templates (not the vendored kratos/ dependency),
+## so the kratos/ chart stays identical to upstream.
+## ref: https://gateway-api.sigs.k8s.io/
+##
+gatewayAPI:
+  public:
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames:
+      - '{{ .Values.kratos.server_name }}'
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    # -- Equivalent to the ingress path "/kratos/?(.*)" with
+    # rewrite-target "/$1": strips the /kratos prefix entirely.
+    path: /kratos
+    # -- Port of the radar-kratos-public Service
+    port: 80
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+  admin:
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames:
+      - '{{ .Values.kratos.server_name }}'
+    https:
+      port: 443
+      sectionName: ""
+    pathType: PathPrefix
+    # -- Equivalent to the ingress path "/admin/kratos(/|$)(.*)" with
+    # rewrite-target "/admin/$2": strips the /kratos segment, keeping /admin.
+    path: /admin/kratos
+    # -- Port of the radar-kratos-admin Service
+    port: 80
+    filters:
+      - type: URLRewrite
+        urlRewrite:
+          path:
+            type: ReplacePrefixMatch
+            replacePrefixMatch: /admin
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301

@@ -3,7 +3,7 @@
 # radar-hydra
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/radar-hydra)](https://artifacthub.io/packages/helm/radar-base/radar-hydra)
 
-![Version: 0.3.4](https://img.shields.io/badge/Version-0.3.4-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2.2.0](https://img.shields.io/badge/AppVersion-v2.2.0-informational?style=flat-square)
+![Version: 0.3.5](https://img.shields.io/badge/Version-0.3.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2.2.0](https://img.shields.io/badge/AppVersion-v2.2.0-informational?style=flat-square)
 
 A ORY Hydra Helm chart for RADAR-base. ORY Hydra is a cloud native Identity and User Management system.
 
@@ -28,6 +28,7 @@ Consult the [documentation](https://artifacthub.io/packages/helm/ory/hydra) of t
 * Kubernetes 1.28+
 * Kubectl 1.28+
 * Helm 3.1.0+
+* When `gatewayAPI.enabled=true`: the Gateway API CRDs and a Gateway Controller (e.g. NGINX Gateway Fabric) must already be installed in the cluster, and the shared parent Gateway `radar-base-k8s-gateway` must exist — it can be created via the [gateway-api](https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/gateway-api) chart
 
 ## Requirements
 
@@ -43,6 +44,40 @@ Consult the [documentation](https://artifacthub.io/packages/helm/ory/hydra) of t
 | hydra | object | check `values.yaml` | Ory Hydra configuration |
 | hydra.server_name | string | `"localhost"` | Hostname for the Kratos service |
 | hydra.advertised_protocol | string | `"https"` | Protocol for the Kratos service (allowed values: http, https) |
+| gatewayAPI.public.enabled | bool | `false` |  |
+| gatewayAPI.public.annotations | object | `{}` |  |
+| gatewayAPI.public.parentRef.name | string | `"radar-base-k8s-gateway"` |  |
+| gatewayAPI.public.parentRef.namespace | string | `""` |  |
+| gatewayAPI.public.hostnames[0] | string | `"{{ .Values.hydra.server_name }}"` |  |
+| gatewayAPI.public.https.port | int | `443` |  |
+| gatewayAPI.public.https.sectionName | string | `""` |  |
+| gatewayAPI.public.pathType | string | `"PathPrefix"` |  |
+| gatewayAPI.public.path | string | `"/hydra"` |  |
+| gatewayAPI.public.port | int | `4444` | Port of the radar-hydra-public Service |
+| gatewayAPI.public.filters[0].type | string | `"URLRewrite"` |  |
+| gatewayAPI.public.filters[0].urlRewrite.path.type | string | `"ReplacePrefixMatch"` |  |
+| gatewayAPI.public.filters[0].urlRewrite.path.replacePrefixMatch | string | `"/"` |  |
+| gatewayAPI.public.httpsRedirect.enabled | bool | `true` |  |
+| gatewayAPI.public.httpsRedirect.port | int | `80` |  |
+| gatewayAPI.public.httpsRedirect.sectionName | string | `""` |  |
+| gatewayAPI.public.httpsRedirect.statusCode | int | `301` |  |
+| gatewayAPI.admin.enabled | bool | `false` |  |
+| gatewayAPI.admin.annotations | object | `{}` |  |
+| gatewayAPI.admin.parentRef.name | string | `"radar-base-k8s-gateway"` |  |
+| gatewayAPI.admin.parentRef.namespace | string | `""` |  |
+| gatewayAPI.admin.hostnames[0] | string | `"{{ .Values.hydra.server_name }}"` |  |
+| gatewayAPI.admin.https.port | int | `443` |  |
+| gatewayAPI.admin.https.sectionName | string | `""` |  |
+| gatewayAPI.admin.pathType | string | `"PathPrefix"` |  |
+| gatewayAPI.admin.path | string | `"/admin/hydra"` |  |
+| gatewayAPI.admin.port | int | `4445` | Port of the radar-hydra-admin Service |
+| gatewayAPI.admin.filters[0].type | string | `"URLRewrite"` |  |
+| gatewayAPI.admin.filters[0].urlRewrite.path.type | string | `"ReplacePrefixMatch"` |  |
+| gatewayAPI.admin.filters[0].urlRewrite.path.replacePrefixMatch | string | `"/admin"` |  |
+| gatewayAPI.admin.httpsRedirect.enabled | bool | `true` |  |
+| gatewayAPI.admin.httpsRedirect.port | int | `80` |  |
+| gatewayAPI.admin.httpsRedirect.sectionName | string | `""` |  |
+| gatewayAPI.admin.httpsRedirect.statusCode | int | `301` |  |
 | hydra_server_url | string | `"http://radar-hydra-public:4444"` |  |
 | hydra_admin_url | string | `"http://radar-hydra-admin:4445/admin"` |  |
 | oauth_clients.ManagementPortalapp.enable | bool | `true` |  |

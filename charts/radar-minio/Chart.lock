@@ -1,0 +1,6 @@
+dependencies:
+- name: minio
+  repository: file://../../external/minio
+  version: 14.6.32
+digest: sha256:ba8a25e27be307f2e2b6795c278eda35b391e618304897655d77c68daf5ab190
+generated: "2026-12-08T16:22:28.661202Z"
