@@ -4782,6 +4782,27 @@ entries:
   kube-prometheus-stack:
   - apiVersion: v2
     appVersion: v0.77.1
+    created: "2026-12-09T11:37:44.140158412Z"
+    dependencies:
+    - name: kube-prometheus-stack
+      repository: https://prometheus-community.github.io/helm-charts
+      version: 65.3.2
+    description: A Helm chart for Prometheus operator stack. This chart is an overlay
+      for original kube-prometheus-stack chart. It defines some the default values
+      for namespaces to monitor, alert templates, Nginx configuration and authentication
+      and a few extra charts for Grafana. For more details on how to customize those
+      values refer to original chart.
+    digest: 5f333b47a144150ad388f3649d962269d2aed60860bb3fbab452c03dce391aa9
+    home: https://prometheus-operator.dev
+    name: kube-prometheus-stack
+    sources:
+    - https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/kube-prometheus-stack-0.5.1/kube-prometheus-stack-0.5.1.tgz
+    version: 0.5.1
+  - apiVersion: v2
+    appVersion: v0.77.1
     created: "2025-06-20T13:08:55.145710151Z"
     dependencies:
     - name: kube-prometheus-stack
@@ -11435,6 +11456,31 @@ entries:
     urls:
     - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-grafana-0.1.1/radar-grafana-0.1.1.tgz
     version: 0.1.1
+  radar-graylog:
+  - apiVersion: v2
+    appVersion: 4.3.8
+    created: "2026-12-09T11:37:44.418454822Z"
+    dependencies:
+    - name: graylog
+      repository: file://../../external/graylog
+      version: 2.2.2
+    description: A Graylog Helm chart for RADAR-base. Graylog is the centralized log
+      management solution built to open standards for capturing, storing, and enabling
+      real-time analysis of terabytes of machine data.
+    digest: 9a7fab12a31eb85b6ffa13ec87de94e223fcdaed96d16abd09fb124aa09e2e2d
+    home: https://radar-base.org
+    icon: http://radar-base.org/wp-content/uploads/2022/09/Logo_RADAR-Base-RGB.png
+    maintainers:
+    - email: pim@thehyve.nl
+      name: Pim van Nierop
+      url: https://www.thehyve.nl/experts/pim-van-nierop
+    name: radar-graylog
+    sources:
+    - https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-graylog
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-graylog-0.1.0/radar-graylog-0.1.0.tgz
+    version: 0.1.0
   radar-home:
   - annotations:
       artifacthub.io/license: Apache-2.0
@@ -12187,6 +12233,34 @@ entries:
     - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-home-0.1.0/radar-home-0.1.0.tgz
     version: 0.1.0
   radar-hydra:
+  - apiVersion: v2
+    appVersion: v2.2.0
+    created: "2026-12-09T11:37:44.620174254Z"
+    dependencies:
+    - name: hydra
+      repository: file://../../external/hydra
+      version: 0.53.0
+    - name: common
+      repository: https://radar-base.github.io/radar-helm-charts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    description: A ORY Hydra Helm chart for RADAR-base. ORY Hydra is a cloud native
+      Identity and User Management system.
+    digest: b27c6bb00a0f60bf715602f72392203185c87a6f3bf73bf602732a112b92b54f
+    home: https://radar-base.org
+    icon: http://radar-base.org/wp-content/uploads/2022/09/Logo_RADAR-Base-RGB.png
+    maintainers:
+    - email: pim@thehyve.nl
+      name: Pim van Nierop
+      url: https://www.thehyve.nl/experts/pim-van-nierop
+    name: radar-hydra
+    sources:
+    - https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-hydra
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-hydra-0.3.5/radar-hydra-0.3.5.tgz
+    version: 0.3.5
   - apiVersion: v2
     appVersion: v2.2.0
     created: "2026-07-22T18:26:05.05284758Z"
@@ -14621,6 +14695,34 @@ entries:
   radar-kratos:
   - apiVersion: v2
     appVersion: v1.3.0
+    created: "2026-12-09T11:37:44.860408406Z"
+    dependencies:
+    - name: kratos
+      repository: file://../../external/kratos
+      version: 0.52.1
+    - name: common
+      repository: https://radar-base.github.io/radar-helm-charts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    description: A ORY Kratos Helm chart for RADAR-base. ORY Kratos is a cloud native
+      Identity and User Management system.
+    digest: b174e8ccf7a0bd3849626fe4cf701c12ecda17edd7077c6abc59201bd018ca6b
+    home: https://radar-base.org
+    icon: http://radar-base.org/wp-content/uploads/2022/09/Logo_RADAR-Base-RGB.png
+    maintainers:
+    - email: pim@thehyve.nl
+      name: Pim van Nierop
+      url: https://www.thehyve.nl/experts/pim-van-nierop
+    name: radar-kratos
+    sources:
+    - https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-kratos
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-kratos-0.1.6/radar-kratos-0.1.6.tgz
+    version: 0.1.6
+  - apiVersion: v2
+    appVersion: v1.3.0
     created: "2026-09-07T14:17:13.788754551Z"
     dependencies:
     - name: kratos
@@ -14759,6 +14861,31 @@ entries:
     urls:
     - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-kratos-0.1.1/radar-kratos-0.1.1.tgz
     version: 0.1.1
+  radar-minio:
+  - apiVersion: v2
+    appVersion: 2024.8.3
+    created: "2026-12-09T11:37:45.119896382Z"
+    dependencies:
+    - name: minio
+      repository: file://../../external/minio
+      version: 14.6.32
+    description: A MinIO(R) Helm chart for RADAR-base. MinIO is an object storage
+      server, compatible with Amazon S3 cloud storage service, mainly used for storing
+      unstructured data (such as photos, videos, log files, etc.).
+    digest: 7f82c12cb76cf8399a3e7bbf5cf65bee32e48f6345cf4520f482ad1976401054
+    home: https://radar-base.org
+    icon: http://radar-base.org/wp-content/uploads/2022/09/Logo_RADAR-Base-RGB.png
+    maintainers:
+    - email: pim@thehyve.nl
+      name: Pim van Nierop
+      url: https://www.thehyve.nl/experts/pim-van-nierop
+    name: radar-minio
+    sources:
+    - https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-minio
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-minio-0.1.0/radar-minio-0.1.0.tgz
+    version: 0.1.0
   radar-mockserver:
   - apiVersion: v2
     appVersion: 5.15.0
@@ -21587,6 +21714,38 @@ entries:
       artifacthub.io/license: Apache-2.0
     apiVersion: v2
     appVersion: 0.1.0
+    created: "2026-12-09T11:37:45.371993906Z"
+    dependencies:
+    - name: common
+      repository: https://radar-base.github.io/radar-helm-charts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    description: A Helm chart for RADAR-base Self Enrolment UI
+    digest: b0b3b34eb01c315338be1f23dc41ff1c95b7c0e461b27b40c37dac70a749aa22
+    home: https://radar-base.org
+    icon: http://radar-base.org/wp-content/uploads/2022/09/Logo_RADAR-Base-RGB.png
+    keywords:
+    - radar-base
+    - remote-trial
+    maintainers:
+    - email: yatharth.ranjan@kcl.ac.uk
+      name: Yatharth Ranjan
+      url: https://www.kcl.ac.uk/people/yatharth-ranjan
+    - email: pauline.conde@kcl.ac.uk
+      name: Pauline Conde
+      url: https://www.kcl.ac.uk/people/pauline-conde
+    name: radar-self-enrolment-ui
+    sources:
+    - https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-self-enrolment-ui
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/radar-self-enrolment-ui-0.4.3/radar-self-enrolment-ui-0.4.3.tgz
+    version: 0.4.3
+  - annotations:
+      artifacthub.io/license: Apache-2.0
+    apiVersion: v2
+    appVersion: 0.1.0
     created: "2026-09-03T13:24:30.932193935Z"
     dependencies:
     - name: common
@@ -25414,4 +25573,4 @@ entries:
     urls:
     - https://github.com/RADAR-base/radar-helm-charts/releases/download/velero-s3-deployment-0.1.0/velero-s3-deployment-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-08T16:48:25.832850897Z"
+generated: "2026-12-09T11:37:45.372925011Z"
