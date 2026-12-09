@@ -1,0 +1,341 @@
+# Fernet key used to encrypt connections, variables and trigger kwargs in the metadata DB.
+# Leave empty to have the chart generate one on first install and reuse it thereafter; set it
+# to an explicit key (or a comma-separated "new,old" list) when recovering or rotating.
+fernetKey: ""
+
+# Secret used to sign the JWTs the api-server, workers and task pods authenticate with.
+# Leave empty to have the chart generate one on first install and reuse it thereafter.
+jwtSecret: ""
+
+# `[api] secret_key`: signs the task-log fetch tokens and the UI session cookies.
+# Leave empty to have the chart generate one on first install and reuse it thereafter.
+apiSecretKey: ""
+
+connectionSeeder:
+  # Run a post-install/post-upgrade job that (re)creates the Airflow connections listed in `connections`.
+  enabled: true
+
+# Airflow connections to seed. Each entry needs an `id` plus either a `uri`, a `json` payload,
+# or the connection fields directly (conn_type, host, login, password, port, extra, ...).
+# e.g.
+# - id: my_postgres
+#   uri: postgresql://user:pass@host:5432/db
+# - id: my_s3
+#   conn_type: aws
+#   extra: {"region_name": "eu-west-1"}
+connections: []
+
+airflow:
+  airflowHome: /opt/airflow
+  defaultAirflowRepository: apache/airflow
+  defaultAirflowTag: "3.1.8"
+  airflowVersion: "3.1.8"
+  executor: "CeleryExecutor"
+
+  # Select certain nodes for airflow pods.
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
+  topologySpreadConstraints: []
+  # Add common labels to all objects and pods defined in this chart.
+  labels: {}
+
+  # List of existing Kubernetes secrets containing Base64 encoded credentials to connect to private
+  # registries. Items can be either strings or {name: secret} objects.
+  imagePullSecrets: []
+
+  ingress:
+    # Configs for the Ingress of the API Server (Airflow 3+)
+    apiServer:
+      # Enable API Server ingress resource
+      enabled: true
+      annotations:
+        cert-manager.io/cluster-issuer: self-signed-issuer
+      path: "/"
+      pathType: "ImplementationSpecific"
+
+      hosts:
+        - name: "airflow.localhost"
+          tls:
+            enabled: true
+            secretName: "airflow-tls"
+
+    flower:
+      enabled: false
+
+    # Configs for the Ingress of the statsd Service
+    statsd:
+      # Enable web ingress resource
+      enabled: false
+
+    # Configs for the Ingress of the pgbouncer Service
+    pgbouncer:
+      # Enable web ingress resource
+      enabled: false
+
+  # Environment variables for all airflow containers
+  env: []
+  # - name: ""
+  #   value: ""
+
+  # Volumes for all airflow containers
+  volumes: []
+
+  # VolumeMounts for all airflow containers
+  volumeMounts: []
+
+  # Secrets for all airflow containers
+  secret:
+    # The subchart's built-in JWT env var only reaches the api-server and scheduler, so the
+    # worker log server and triggerer have no `[api_auth] jwt_secret` and reject every log
+    # request the api-server signs. Injecting it here covers *all* containers, including
+    # KubernetesExecutor task pods. Built-in injection is disabled below so api-server and
+    # scheduler do not end up with the env var twice.
+    # secretName must match `airflow.jwtSecretName` below (it is not templated).
+    - envName: AIRFLOW__API_AUTH__JWT_SECRET
+      secretName: airflow-jwt-secret
+      secretKey: jwt-secret
+  # - envName: ""
+  #   secretName: ""
+  #   secretKey: ""
+
+  # Enables selected built-in secrets that are set via environment variables by default.
+  # Those secrets are provided by the Helm Chart secrets by default but in some cases you
+  # might want to provide some of those variables with _CMD or _SECRET variable, and you should
+  # in this case disable setting of those variables by setting the relevant configuration to false.
+  enableBuiltInSecretEnvVars:
+    AIRFLOW__CORE__FERNET_KEY: true
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: true
+    AIRFLOW_CONN_AIRFLOW_DB: true
+    AIRFLOW__API__SECRET_KEY: true
+    # Injected for every container via `secret` above instead — see the comment there.
+    AIRFLOW__API_AUTH__JWT_SECRET: false
+    AIRFLOW__WEBSERVER__SECRET_KEY: true
+    AIRFLOW__CELERY__RESULT_BACKEND: true
+    AIRFLOW__CELERY__BROKER_URL: true
+    AIRFLOW__ELASTICSEARCH__HOST: true
+    AIRFLOW__OPENSEARCH__HOST: true
+
+  data:
+    # If secret names are provided, use those secrets
+    # These secrets must be created manually, eg:
+    #
+    # kind: Secret
+    # apiVersion: v1
+    # metadata:
+    #   name: custom-airflow-metadata-secret
+    # type: Opaque
+    # data:
+    #   connection: base64_encoded_connection_string
+
+    metadataSecretName: ~
+    resultBackendSecretName: ~
+    brokerUrlSecretName: ~
+
+    # Otherwise pass connection values in
+    metadataConnection:
+      user: postgres
+      pass: postgres
+      protocol: postgresql
+      host: ~
+      port: 5432
+      db: postgres
+      sslmode: disable
+      # Add custom annotations to the metadata connection secret
+      secretAnnotations: {}
+    # resultBackendConnection defaults to the same database as metadataConnection
+    resultBackendConnection: ~
+    # Add custom annotations to the result backend connection secret
+    resultBackendConnectionSecretAnnotations: {}
+    # or, you can use a different database
+    # resultBackendConnection:
+    #   user: postgres
+    #   pass: postgres
+    #   protocol: postgresql
+    #   host: ~
+    #   port: 5432
+    #   db: postgres
+    #   sslmode: disable
+    # Note: brokerUrl can only be set during install, not upgrade
+    brokerUrl: redis://radar-redis-replication-master:6379
+    # Add custom annotations to the broker url secret
+    brokerUrlSecretAnnotations: {}
+
+  # Airflow Worker Config
+  workers:
+    # Number of Airflow Celery workers (deprecated, use `workers.celery.replicas` instead)
+    replicas: 1
+
+    kubernetes:
+      resources: {}
+
+    logGroomerSidecar:
+      enabled: true
+      retentionDays: 5
+      frequencyMinutes: 15
+      maxSizePercent: 80
+
+  # Airflow scheduler settings
+  scheduler:
+    enabled: true
+
+    # Amount of scheduler replicas
+    replicas: 1
+
+  apiServer:
+    enabled: true
+    # Number of Airflow API servers in the deployment.
+    # Omitted from the Deployment, when HPA is enabled.
+    replicas: 1
+
+    hpa:
+      enabled: false
+
+      # Minimum number of api-servers created by HPA
+      minReplicaCount: 1
+
+      # Maximum number of api-servers created by HPA
+      maxReplicaCount: 5
+
+      # Specifications for which to use to calculate the desired replica count
+      metrics:
+        - type: Resource
+          resource:
+            name: cpu
+            target:
+              type: Utilization
+              averageUtilization: 50
+
+      # Scaling behavior of the target in both Up and Down directions
+      behavior: {}
+
+  # Airflow Triggerer Config
+  triggerer:
+    enabled: true
+    # Number of airflow triggerers in the deployment
+    replicas: 1
+
+    # Log groomer sidecar: prunes logs on the triggerer's logs PVC so it cannot fill up.
+    logGroomerSidecar:
+      enabled: true
+      # Number of days to retain logs
+      retentionDays: 5
+      # Frequency to groom logs (in minutes)
+      frequencyMinutes: 15
+      # When logs exceed this percentage of the logs volume, retention is reduced one day
+      # at a time until usage drops below the limit. 0 = disabled.
+      maxSizePercent: 80
+
+  # Airflow Dag Processor Config
+  dagProcessor:
+    enabled: ~
+
+    # Dag Bundle Configuration
+    # Define Dag bundles in a structured YAML format. This will be automatically
+    # converted to JSON string format for config.dag_processor.dag_bundle_config_list.
+    dagBundleConfigList:
+      - name: dags-folder
+        classpath: "airflow.dag_processing.bundles.local.LocalDagBundle"
+        kwargs: {}
+
+    # Number of airflow dag processors in the deployment
+    replicas: 1
+
+  # StatsD settings
+  statsd:
+    # Add custom annotations to the statsd configmap
+    configMapAnnotations: {}
+
+    enabled: true
+
+  # All ports used by chart
+  ports:
+    flowerUI: 5555
+    airflowUI: 8080
+    workerLogs: 8793
+    triggererLogs: 8794
+    redisDB: 6379
+    statsdIngest: 9125
+    statsdScrape: 9102
+    pgbouncer: 6543
+    pgbouncerScrape: 9127
+    apiServer: 8080
+
+  config:
+    core:
+      dags_folder: '{{ include "airflow_dags" . }}'
+      test_connection: 'Enabled'
+      dagbag_import_timeout: '420'
+      executor: '{{ .Values.executor }}'
+      auth_manager: "airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager"
+
+  # Git sync
+  dags:
+    # Where dags volume will be mounted. Works for both persistence and gitSync.
+    # If not specified, dags mount path will be set to $AIRFLOW_HOME/dags
+    mountPath: ~
+    persistence:
+      # Annotations for dags PVC
+      annotations: {}
+      # Enable persistent volume for storing dags
+      enabled: false
+      # Volume size for dags
+      size: 1Gi
+      # If using a custom storageClass, pass name here
+      storageClassName:
+      # access mode of the persistent volume
+      accessMode: ReadWriteOnce
+      ## the name of an existing PVC to use
+      existingClaim:
+      ## optional subpath for dag volume mount
+      subPath: ~
+    gitSync:
+      enabled: true
+      repo: https://github.com/RADAR-base/radar-airflow-dynamic-config
+      branch: main
+      rev: HEAD
+      depth: 1
+      # the number of consecutive failures allowed before aborting
+      maxFailures: 0
+      # subpath within the repo where dags are located
+      # should be "" if dags are at repo root
+      subPath: "airflow-dynamic-config/"
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+
+
+## Gateway API HTTPRoute for the Airflow API Server UI (alternative to the
+## ingress resource configured under airflow.ingress.apiServer above).
+## Rendered by this chart's own templates (not the vendored airflow/ dependency),
+## so the airflow/ chart stays identical to upstream.
+## ref: https://gateway-api.sigs.k8s.io/
+##
+gatewayAPI:
+  # -- Enable a Gateway API HTTPRoute for the Airflow API Server (alternative to ingress)
+  enabled: false
+  annotations: {}
+  # -- Name/namespace of the Gateway that the HTTPRoute attaches to. The
+  # Gateway itself is a shared resource and must be created separately (not by this chart).
+  parentRef:
+    name: radar-base-k8s-gateway
+    namespace: ""
+  # -- HTTPRoute hostnames. Must be provided if gatewayAPI.enabled is true
+  hostnames:
+    - airflow.localhost
+  https:
+    port: 443
+    sectionName: ""
+  pathType: PathPrefix
+  path: /
+  # -- Port of the radar-airflow-api-server Service
+  port: 8080
+  filters: []
+  httpsRedirect:
+    enabled: true
+    port: 80
+    sectionName: ""
+    statusCode: 301
