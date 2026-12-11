@@ -116,7 +116,10 @@ gateway:
       protocol: HTTP
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: graylog
     - name: https-graylog
       hostname: "graylog.{{ .Values.serverName }}"
       port: 443
@@ -126,16 +129,23 @@ gateway:
         certificateRefs:
           - kind: Secret
             name: radar-base-tls
+            namespace: graylog
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: graylog
     - name: http-alertmanager
       hostname: "alertmanager.{{ .Values.serverName }}"
       port: 80
       protocol: HTTP
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
     - name: https-alertmanager
       hostname: "alertmanager.{{ .Values.serverName }}"
       port: 443
@@ -145,16 +155,23 @@ gateway:
         certificateRefs:
           - kind: Secret
             name: radar-base-tls-alertmanager
+            namespace: monitoring
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
     - name: http-grafana
       hostname: "grafana.{{ .Values.serverName }}"
       port: 80
       protocol: HTTP
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
     - name: https-grafana
       hostname: "grafana.{{ .Values.serverName }}"
       port: 443
@@ -164,16 +181,23 @@ gateway:
         certificateRefs:
           - kind: Secret
             name: radar-base-tls-grafana
+            namespace: monitoring
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
     - name: http-prometheus
       hostname: "prometheus.{{ .Values.serverName }}"
       port: 80
       protocol: HTTP
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
     - name: https-prometheus
       hostname: "prometheus.{{ .Values.serverName }}"
       port: 443
@@ -183,9 +207,13 @@ gateway:
         certificateRefs:
           - kind: Secret
             name: radar-base-tls-prometheus
+            namespace: monitoring
       allowedRoutes:
         namespaces:
-          from: Same
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
     - name: http-airflow
       hostname: "airflow.{{ .Values.serverName }}"
       port: 80
@@ -224,3 +252,20 @@ gateway:
       allowedRoutes:
         namespaces:
           from: Same
+referenceGrants:
+  - namespace: graylog
+    to:
+      - group: ""
+        kind: Secret
+        name: radar-base-tls
+  - namespace: monitoring
+    to:
+      - group: ""
+        kind: Secret
+        name: radar-base-tls-alertmanager
+      - group: ""
+        kind: Secret
+        name: radar-base-tls-grafana
+      - group: ""
+        kind: Secret
+        name: radar-base-tls-prometheus
