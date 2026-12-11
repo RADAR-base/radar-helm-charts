@@ -1,0 +1,16 @@
+{{- $root := . -}}
+{{- range .Values.referenceGrants }}
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: {{ printf "%s-%s" (include "common.names.fullname" $root) .namespace | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .namespace }}
+  labels: {{- include "common.labels.standard" ( dict "customLabels" $root.Values.commonLabels "context" $root ) | nindent 4 }}
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: {{ include "common.names.namespace" $root | quote }}
+  to: {{- include "common.tplvalues.render" ( dict "value" .to "context" $root ) | nindent 4 }}
+{{- end }}
