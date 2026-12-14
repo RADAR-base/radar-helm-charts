@@ -252,6 +252,13 @@ gateway:
       allowedRoutes:
         namespaces:
           from: Same
+# -- ReferenceGrants allowing this Gateway to read Secrets (e.g. TLS certs)
+# owned by other namespaces. Required whenever a listener's certificateRefs
+# points at a Secret outside the Gateway's own namespace (see
+# gateway.listeners[].tls.certificateRefs[].namespace above). Each entry's
+# `namespace` is where the grant (and the Secrets it covers) lives; `to` lists
+# the Secrets in that namespace this Gateway is allowed to read.
+# @default -- one grant for graylog's radar-base-tls Secret, one for monitoring's alertmanager/grafana/prometheus Secrets, see values.yaml
 referenceGrants:
   - namespace: graylog
     to:
