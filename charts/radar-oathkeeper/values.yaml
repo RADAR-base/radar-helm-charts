@@ -26,6 +26,12 @@ statusRateLimit:
 oathkeeper:
   fullnameOverride: radar-oathkeeper
 
+  # Image of the hydra-jwks-sync sidecar (the upstream default tag `stable` moves).
+  image:
+    initContainer:
+      repository: busybox
+      tag: "1.37.0"
+
   # -- Public hostname and protocol: the Hydra issuer is `<protocol>://<server_name>/hydra/`.
   server_name: localhost
   advertised_protocol: https
@@ -123,17 +129,22 @@ oathkeeper:
             value: http://radar-hydra-public:4444/.well-known/jwks.json
           - name: INTERVAL
             value: "300"
+          - name: RETRY_INTERVAL
+            value: "5"
         command:
           - sh
           - -c
           - |
+            # Retry every RETRY_INTERVAL until a fetch works, and after any failed refresh; INTERVAL after a success.
             while true; do
               if wget -q -T 5 -O /jwks/.fetch "$JWKS_URL" && grep -Eq '"keys" *: *\[ *\{' /jwks/.fetch; then
                 mv /jwks/.fetch /jwks/jwks.json
+                wait="$INTERVAL"
               else
                 echo "hydra jwks fetch failed or returned no keys; keeping the last good file"
+                wait="$RETRY_INTERVAL"
               fi
-              sleep "$INTERVAL"
+              sleep "$wait"
             done
         readinessProbe:
           exec:

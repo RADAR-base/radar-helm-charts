@@ -82,14 +82,16 @@ ingress:
   # @default -- check values.yaml
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
+    # Both paths are regexes. ingress-nginx orders regex locations by descending length, and the auth paths below
+    # must be longer than `path` to win. use-regex makes that work even when no other Ingress on the host sets it.
+    nginx.ingress.kubernetes.io/use-regex: "true"
   # -- Path within the url structure
   path: "/study(/|$)(.*)"
-  # -- Paths served by the auth app (Prefix match, never stripped). They are more specific than `path`.
-  # If your ingress controller sorts regex paths by length (ingress-nginx with use-regex), the portal regex
-  # is longer than these; then use regex forms such as "/study/auth(/|$)(.*)" here.
+  # -- Paths served by the auth app, never stripped (no rewrite-target). Regexes, one character longer than
+  # `path` each, so that ingress-nginx (longest first) sends them to auth. Not used by Gateway API.
   authPaths:
-    - "/{{ .Values.basePath }}/auth"
-    - "/_rse_auth"
+    - "/{{ .Values.basePath }}/auth(/|$)(.*)"
+    - "/_rse_auth(/|$)(.*)"
   # -- Ingress Path type
   pathType: ImplementationSpecific
   # -- IngressClass that will be be used to implement the Ingress (Kubernetes 1.18+)

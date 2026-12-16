@@ -96,6 +96,17 @@ tests:
       - equal:
           path: spec.template.spec.containers[1].readinessProbe.exec.command
           value: ["test", "-s", "/jwks/jwks.json"]
+      - equal:
+          path: spec.template.spec.containers[1].image
+          value: docker.io/busybox:1.37.0
+      - matchRegex:
+          path: spec.template.spec.containers[1].command[2]
+          pattern: 'sleep "\$wait"'
+      - contains:
+          path: spec.template.spec.containers[1].env
+          content:
+            name: RETRY_INTERVAL
+            value: "5"
       - contains:
           path: spec.template.spec.volumes
           content:

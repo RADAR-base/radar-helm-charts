@@ -29,7 +29,7 @@ spec:
         paths:
         {{- range $.Values.ingress.authPaths }}
           - path: {{ tpl . $ | quote }}
-            pathType: Prefix
+            pathType: ImplementationSpecific
             backend:
               service:
                 name: {{ include "radar-self-enrolment-ui.auth.fullname" $ }}

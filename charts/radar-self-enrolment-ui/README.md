@@ -26,7 +26,7 @@ The chart runs two Deployments from the self-enrolment UI monorepo:
 - **portal** (port 3000, `radar-self-enrolment-ui-portal` image): the study UI. HPA and PDB apply here only. It gets no Ory admin URL, no client secret and no token hook key.
 - **auth** (port 3001, `radar-self-enrolment-ui-auth` image, Service `<fullname>-auth`): Kratos/Hydra/Keto logic, client secrets, token hook. One replica, `Recreate`, no HPA, no PDB: Kratos v1.3.0 JSON Patch has no `test` operation, so two pods could race on one identity.
 
-Routing (Ingress and Gateway API): `{basePath}/auth` and `/_rse_auth` go to auth with the prefix kept; the rest of `{basePath}` goes to the portal. `/api/internal` is never routed. The auth middleware also answers 404 for it, and the auth NetworkPolicy admits only the ingress controller, the portal and Hydra. Hydra's `token_hook.url` stays on the portal (`/study/api/token-hook`), which forwards to auth via `AUTH_INTERNAL_URL`.
+Routing (Ingress and Gateway API): `{basePath}/auth` and `/_rse_auth` go to auth with the prefix kept. With ingress-nginx the paths are regexes (`/study/auth(/|$)(.*)`, `/_rse_auth(/|$)(.*)`, `ImplementationSpecific`): when any Ingress on the host uses `rewrite-target` (kratos, hydra and the gateway do), ingress-nginx treats all paths of that host as regexes and orders them by descending length ([Ingress Path Matching](https://kubernetes.github.io/ingress-nginx/user-guide/ingress-path-matching/)), so the auth paths must be longer than the portal path `/study(/|$)(.*)`. The default `ingress.annotations` sets `nginx.ingress.kubernetes.io/use-regex: "true"` on the portal and auth Ingresses so this also works when no other Ingress on the host sets it. If you change `ingress.path` or `basePath`, keep the auth paths longer. Gateway API uses `gatewayAPI.authPaths` (plain prefixes, most specific match wins); the rest of `{basePath}` goes to the portal. `/api/internal` is never routed. The auth middleware also answers 404 for it, and the auth NetworkPolicy admits only the ingress controller, the portal and Hydra. Hydra's `token_hook.url` stays on the portal (`/study/api/token-hook`), which forwards to auth via `AUTH_INTERNAL_URL`.
 
 Breaking changes from 0.4.x: new image names (`-portal`, `-auth`), env `KRATOS_INTERNAL_URL` is now `KRATOS_URL`, `GATEWAY_URL`, `MP_CONFIG_BASE_URL`, `COOKIE_SECRET` and `CSRF_*` are no longer set (the apps do not read them), new Secret key `internalApiKey`. Check that both images are published before you upgrade.
 
@@ -74,7 +74,7 @@ Breaking changes from 0.4.x: new image names (`-portal`, `-auth`), env `KRATOS_I
 | ingress.enabled | bool | `true` | Enable ingress controller resource |
 | ingress.annotations | object | check values.yaml | Annotations that define default ingress class, certificate issuer |
 | ingress.path | string | `"/study(/|$)(.*)"` | Path within the url structure |
-| ingress.authPaths | list | `["/{{ .Values.basePath }}/auth","/_rse_auth"]` | Paths served by the auth app (Prefix match, never stripped). They are more specific than `path`. If your ingress controller sorts regex paths by length (ingress-nginx with use-regex), the portal regex is longer than these; then use regex forms such as "/study/auth(/|$)(.*)" here. |
+| ingress.authPaths | list | `["/{{ .Values.basePath }}/auth(/|$)(.*)","/_rse_auth(/|$)(.*)"]` | Paths served by the auth app, never stripped (no rewrite-target). Regexes, one character longer than `path` each, so that ingress-nginx (longest first) sends them to auth. Not used by Gateway API. |
 | ingress.pathType | string | `"ImplementationSpecific"` | Ingress Path type |
 | ingress.ingressClassName | string | `"nginx"` | IngressClass that will be be used to implement the Ingress (Kubernetes 1.18+) |
 | ingress.hosts | list | `["{{ .Values.server_name }}"]` | Hosts to accept requests from |
@@ -242,7 +242,7 @@ A Helm chart for RADAR-base Self Enrolment UI
 | ingress.enabled | bool | `true` | Enable ingress controller resource |
 | ingress.annotations | object | check values.yaml | Annotations that define default ingress class, certificate issuer |
 | ingress.path | string | `"/study(/|$)(.*)"` | Path within the url structure |
-| ingress.authPaths | list | `["/{{ .Values.basePath }}/auth","/_rse_auth"]` | Paths served by the auth app (Prefix match, never stripped). They are more specific than `path`. If your ingress controller sorts regex paths by length (ingress-nginx with use-regex), the portal regex is longer than these; then use regex forms such as "/study/auth(/|$)(.*)" here. |
+| ingress.authPaths | list | `["/{{ .Values.basePath }}/auth(/|$)(.*)","/_rse_auth(/|$)(.*)"]` | Paths served by the auth app, never stripped (no rewrite-target). Regexes, one character longer than `path` each, so that ingress-nginx (longest first) sends them to auth. Not used by Gateway API. |
 | ingress.pathType | string | `"ImplementationSpecific"` | Ingress Path type |
 | ingress.ingressClassName | string | `"nginx"` | IngressClass that will be be used to implement the Ingress (Kubernetes 1.18+) |
 | ingress.hosts | list | `["{{ .Values.server_name }}"]` | Hosts to accept requests from |

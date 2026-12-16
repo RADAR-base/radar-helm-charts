@@ -119,16 +119,31 @@ tests:
     asserts:
       - equal:
           path: spec.rules[0].http.paths[0].path
-          value: /study/auth
+          value: "/study/auth(/|$)(.*)"
       - equal:
           path: spec.rules[0].http.paths[1].path
-          value: /_rse_auth
+          value: "/_rse_auth(/|$)(.*)"
+      - equal:
+          path: spec.rules[0].http.paths[0].pathType
+          value: ImplementationSpecific
       - equal:
           path: spec.rules[0].http.paths[0].backend.service.name
           value: RELEASE-NAME-radar-self-enrolment-ui-auth
       - notMatchRegex:
           path: spec.rules[0].http.paths[0].path
           pattern: internal
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/use-regex"]
+          value: "true"
+  - it: auth path is longer than the portal path (ingress-nginx sorts regex locations by descending length)
+    template: templates/ingress.yaml
+    asserts:
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: "/study(/|$)(.*)"
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/use-regex"]
+          value: "true"
   - it: gateway route sends auth paths to auth and the rest to the portal
     template: templates/gwapi.yaml
     set:
