@@ -50,3 +50,4 @@ Unmatched paths get 404 (deny by default). The files are copied as text: only th
 ### Exposure
 
 `oathkeeper.ingress.proxy` (nginx) and `gatewayAPI.proxy` (HTTPRoute) are off by default. When on, the anonymous `GET /api/v2/delegate/projects/<name>/status` path gets its own Ingress with `limit-rps` (`statusRateLimit.rps`). With Gateway API the rate limit has to be set with your implementation's own policy.
+{{- end }}
