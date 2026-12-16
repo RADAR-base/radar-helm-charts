@@ -1,0 +1,125 @@
+suite: radar-oathkeeper
+templates:
+  - "**/*.yaml"
+tests:
+  - it: rules ConfigMap keeps Go template text byte for byte
+    template: templates/rules-configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["platform-backend.yaml"]
+          pattern: '\{\{ if and \.Extra\.client_id \(eq \.Extra\.client_id \.Subject\) \}\}'
+      - matchRegex:
+          path: data["platform-backend.yaml"]
+          pattern: '\{\{ '
+  - it: upstream hosts are replaced and none of the originals remain
+    template: templates/rules-configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["mp.yaml"]
+          pattern: 'url: http://management-portal:8080'
+      - matchRegex:
+          path: data["kratos.yaml"]
+          pattern: 'url: http://radar-kratos-public:80'
+      - matchRegex:
+          path: data["platform-backend.yaml"]
+          pattern: 'url: http://user-service:8081'
+      - notMatchRegex:
+          path: data["mp.yaml"]
+          pattern: 'http://managementportal:8080'
+      - notMatchRegex:
+          path: data["kratos.yaml"]
+          pattern: 'http://kratos:4433'
+  - it: no remote_json and no catch-all rule
+    template: templates/rules-configmap.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["mp.yaml"]
+          pattern: 'handler: remote_json'
+      - notMatchRegex:
+          path: data["platform-backend.yaml"]
+          pattern: 'authorizer:\n\s+handler: remote_json'
+      - notMatchRegex:
+          path: data["kratos.yaml"]
+          pattern: 'url: <\.\*>'
+      - notMatchRegex:
+          path: data["kratos.yaml"]
+          pattern: 'url: [^\n]*registration'
+  - it: operator rule files are added beside the shipped ones
+    template: templates/rules-configmap.yaml
+    set:
+      extraRules:
+        saas.yaml: "- id: x"
+    asserts:
+      - matchRegex:
+          path: data["saas.yaml"]
+          pattern: '^- id: x'
+      - isNotNull:
+          path: data["mp.yaml"]
+  - it: global config uses the Hydra issuer, RS256 and platform-backend audience
+    template: charts/oathkeeper/templates/configmap-config.yaml
+    set:
+      oathkeeper.server_name: radar.example.org
+    asserts:
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'https://radar.example.org/hydra/'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'RS256'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'platform-backend'
+      - matchRegex:
+          path: data["config.yaml"]
+          pattern: 'leak_sensitive_values: false'
+      - notMatchRegex:
+          path: data["config.yaml"]
+          pattern: 'jwks_url: http'
+  - it: deployment has the JWKS sidecar, read-only shared volume and the id_token Secret
+    template: charts/oathkeeper/templates/deployment-controller.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[1].name
+          pattern: hydra-jwks-sync
+      - equal:
+          path: spec.template.spec.containers[1].readinessProbe.exec.command
+          value: ["test", "-s", "/jwks/jwks.json"]
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: oathkeeper-secrets-volume
+            secret:
+              secretName: radar-oathkeeper-id-token
+  - it: API port is never exposed through an Ingress or HTTPRoute
+    template: templates/gwapi-proxy.yaml
+    set:
+      gatewayAPI.proxy.enabled: true
+    asserts:
+      - equal:
+          path: spec.rules[0].backendRefs[0].port
+          value: 4455
+        documentIndex: 0
+  - it: status path has its own rate limited ingress
+    template: templates/ingress-status.yaml
+    set:
+      oathkeeper.ingress.proxy.enabled: true
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/limit-rps"]
+          value: "5"
+  - it: network policy admits the ingress controller on the proxy port only
+    template: templates/networkpolicy.yaml
+    asserts:
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 4455
+      - equal:
+          path: spec.ingress[1].ports[0].port
+          value: 4456
+  - it: network policy can be switched off
+    template: templates/networkpolicy.yaml
+    set:
+      networkpolicy: null
+    asserts:
+      - hasDocuments:
+          count: 0

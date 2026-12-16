@@ -1,0 +1,6 @@
+dependencies:
+- name: oathkeeper
+  repository: file://../../external/oathkeeper
+  version: 0.65.0
+digest: sha256:6fc06619f1a1c2a582f2c64af1d0faf181908fd155e854e7b0927c0ebef5ef52
+generated: "2026-12-16T23:15:36.616555Z"

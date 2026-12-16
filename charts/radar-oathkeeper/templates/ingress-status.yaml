@@ -1,0 +1,27 @@
+{{- /* The anonymous enrolment status endpoint gets its own rate-limited Ingress (nginx only). */ -}}
+{{- if .Values.oathkeeper.ingress.proxy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-status
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: oathkeeper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+  annotations:
+    nginx.ingress.kubernetes.io/limit-rps: {{ .Values.statusRateLimit.rps | quote }}
+spec:
+  ingressClassName: {{ .Values.oathkeeper.ingress.proxy.className }}
+  rules:
+    - host: {{ tpl (index .Values.oathkeeper.ingress.proxy.hosts 0).host (dict "Values" .Values.oathkeeper) | quote }}
+      http:
+        paths:
+          - path: /api/v2/delegate/projects
+            pathType: Prefix
+            backend:
+              service:
+                name: radar-oathkeeper-proxy
+                port:
+                  number: 4455
+{{- end }}

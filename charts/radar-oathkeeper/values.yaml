@@ -1,0 +1,336 @@
+# -- In-cluster upstream URLs the rules in `files/rules/` route to. They replace the
+# hostnames the rule files ship with (plain text replace, the rules are not templated).
+upstreams:
+  managementPortal: http://management-portal:8080
+  kratos: http://radar-kratos-public:80
+  delegateApi: http://delegate-api:8080
+  userService: http://user-service:8081
+  projectService: http://project-service:8082
+  configService: http://config-service:8083
+  dataSourcesService: http://data-sources-service:8084
+
+# -- Extra rule files of this deployment (file name -> content), mounted beside the three shipped
+# ones. They are copied as is. Add `file:///etc/rules/<name>` to
+# `oathkeeper.oathkeeper.config.access_rules.repositories` to load them.
+extraRules: {}
+
+# -- Rate limit of the anonymous enrolment status endpoint (nginx Ingress only; it is rendered
+# with the proxy Ingress). For Gateway API the rate limit has to come from the implementation's own policy.
+statusRateLimit:
+  rps: 5
+
+# -- Ory Oathkeeper configuration, passed to the upstream `oathkeeper` chart.
+# The API port (4456, serves the id_token JWKS to platform-backend services) is never exposed
+# publicly: there is no Ingress or HTTPRoute for it.
+# @default -- check `values.yaml`
+oathkeeper:
+  fullnameOverride: radar-oathkeeper
+
+  # -- Public hostname and protocol: the Hydra issuer is `<protocol>://<server_name>/hydra/`.
+  server_name: localhost
+  advertised_protocol: https
+
+  # The id_token signing key (a private RS256 JWKS) is read from an existing Secret that is
+  # never part of this chart. See the README for how to create it.
+  secret:
+    enabled: true
+    nameOverride: radar-oathkeeper-id-token
+    filename: mutator.id_token.jwks.json
+
+  oathkeeper:
+    # Rules come from the ConfigMap radar-oathkeeper-rules (templates/rules-configmap.yaml).
+    managedAccessRules: false
+    accessRulesOverride:
+      nameOverride: radar-oathkeeper-rules
+    helmTemplatedConfigEnabled: true
+    config:
+      log:
+        level: info
+        format: json
+        leak_sensitive_values: false
+      serve:
+        proxy:
+          port: 4455
+        api:
+          port: 4456
+        prometheus:
+          port: 9000
+      access_rules:
+        matching_strategy: regexp
+        repositories:
+          - file:///etc/rules/mp.yaml
+          - file:///etc/rules/kratos.yaml
+          - file:///etc/rules/platform-backend.yaml
+      authenticators:
+        noop:
+          enabled: true
+        jwt:
+          enabled: true
+          config:
+            # Hydra's in-cluster JWKS, plus the last good copy written by the jwks-sync sidecar.
+            jwks_urls:
+              - http://radar-hydra-public:4444/.well-known/jwks.json
+              - file:///etc/oathkeeper/hydra-jwks/jwks.json
+            jwks_max_wait: 1s
+            # Must equal the issuer of radar-hydra (`urls.self.issuer`).
+            trusted_issuers:
+              - '{{ .Values.advertised_protocol }}://{{ .Values.server_name }}/hydra/'
+            target_audience:
+              - platform-backend
+            allowed_algorithms:
+              - RS256
+      authorizers:
+        allow:
+          enabled: true
+      mutators:
+        noop:
+          enabled: true
+        header:
+          enabled: true
+          config:
+            headers: {}
+        id_token:
+          enabled: true
+          config:
+            issuer_url: http://radar-oathkeeper-api:4456/
+            jwks_url: file:///etc/secrets/mutator.id_token.jwks.json
+            ttl: 60s
+      errors:
+        fallback:
+          - json
+        handlers:
+          json:
+            enabled: true
+            config:
+              verbose: false
+
+  deployment:
+    extraVolumes:
+      - name: hydra-jwks
+        emptyDir: {}
+    extraVolumeMounts:
+      - name: hydra-jwks
+        mountPath: /etc/oathkeeper/hydra-jwks
+        readOnly: true
+    # Keeps a copy of Hydra's public JWKS in the emptyDir. A failed or invalid fetch keeps the last
+    # good file; the pod is not ready until the file exists (the sidecar's readiness probe).
+    # JWKS_URL must match the first entry of `jwks_urls` above.
+    extraContainers: |
+      - name: hydra-jwks-sync
+        image: "{{ .Values.global.imageRegistry | default .Values.image.registry }}/{{ .Values.image.initContainer.repository }}:{{ .Values.image.initContainer.tag }}"
+        env:
+          - name: JWKS_URL
+            value: http://radar-hydra-public:4444/.well-known/jwks.json
+          - name: INTERVAL
+            value: "300"
+        command:
+          - sh
+          - -c
+          - |
+            while true; do
+              if wget -q -T 5 -O /jwks/.fetch "$JWKS_URL" && grep -Eq '"keys" *: *\[ *\{' /jwks/.fetch; then
+                mv /jwks/.fetch /jwks/jwks.json
+              else
+                echo "hydra jwks fetch failed or returned no keys; keeping the last good file"
+              fi
+              sleep "$INTERVAL"
+            done
+        readinessProbe:
+          exec:
+            command: ["test", "-s", "/jwks/jwks.json"]
+          periodSeconds: 5
+        volumeMounts:
+          - name: hydra-jwks
+            mountPath: /jwks
+        securityContext:
+          {{- toYaml .Values.securityContext | nindent 10 }}
+
+  # Public routes to the proxy port, nginx Ingress. Disabled by default: enable it when this chart
+  # replaces the per-service Ingresses (two Ingresses must not claim the same path).
+  ingress:
+    proxy:
+      enabled: false
+      className: "nginx"
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt-prod
+      hosts:
+        - host: '{{ .Values.server_name }}'
+          paths:
+            - path: /managementportal
+              pathType: Prefix
+            - path: /kratos
+              pathType: Prefix
+            - path: /api/v2/delegate
+              pathType: Prefix
+            - path: /user-service
+              pathType: Prefix
+            - path: /project-service
+              pathType: Prefix
+            - path: /config-service
+              pathType: Prefix
+            - path: /data-sources-service
+              pathType: Prefix
+      tls:
+        - secretName: radar-base-tls
+          hosts:
+            - '{{ .Values.server_name }}'
+
+## Gateway API HTTPRoute for the proxy port (alternative to the nginx Ingress).
+gatewayAPI:
+  proxy:
+    enabled: false
+    annotations: {}
+    parentRef:
+      name: radar-base-k8s-gateway
+      namespace: ""
+    hostnames:
+      - '{{ .Values.oathkeeper.server_name }}'
+    https:
+      port: 443
+      sectionName: ""
+    # -- One PathPrefix match per prefix (at most 8 per rule)
+    paths:
+      - /managementportal
+      - /kratos
+      - /api/v2/delegate
+      - /user-service
+      - /project-service
+      - /config-service
+      - /data-sources-service
+    # -- Port of the radar-oathkeeper-proxy Service
+    port: 4455
+    httpsRedirect:
+      enabled: true
+      port: 80
+      sectionName: ""
+      statusCode: 301
+
+# -- NetworkPolicy for the Oathkeeper pods. Proxy port: the ingress controller only. API port
+# (id_token JWKS): the platform-backend services only. Set to `null` to render no policy.
+networkpolicy:
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: ingress-nginx
+    ports:
+    - port: 4455
+      protocol: TCP
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: delegate-api
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: user-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: project-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: config-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: data-sources-service
+    ports:
+    - port: 4456
+      protocol: TCP
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: management-portal
+    ports:
+    - port: 8080
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: kratos
+    ports:
+    - port: 4433
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: hydra
+    ports:
+    - port: 4444
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: delegate-api
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: user-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: project-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: config-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: data-sources-service
+    ports:
+    - port: 8080
+      endPort: 8084
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP

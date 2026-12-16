@@ -1,0 +1,160 @@
+# -- Ory Keto configuration, passed to the upstream `keto` chart.
+# Keto has no authentication of its own: it is never exposed by an Ingress or HTTPRoute
+# (this chart has no such templates; the upstream `ingress.*` values are kept disabled).
+# @default -- check `values.yaml`
+keto:
+  # Fixed so that the Service names (radar-keto-read, radar-keto-write) and the OPL
+  # ConfigMap name (radar-keto-opl) do not depend on the release name.
+  fullnameOverride: radar-keto
+
+  keto:
+    # -- Run `keto migrate up` as a pre-install/pre-upgrade Job.
+    automigration:
+      enabled: true
+      type: job
+    config:
+      # Set through the DSN environment variable (see `deployment.extraEnv`), never in the ConfigMap.
+      dsn: ""
+      serve:
+        read:
+          port: 4466
+        write:
+          port: 4467
+        metrics:
+          port: 4468
+      # Bad or unreadable OPL gives ZERO namespaces, not an error: see the README.
+      namespaces:
+        location: file:///etc/keto-opl/radar.opl.ts
+      limit:
+        # The deepest path in the OPL needs 5; 10 leaves headroom.
+        # Keto also caps the width of one expansion at `limit.max_read_width` (default 100);
+        # an object with more than 100 direct subjects in one relation is cut off.
+        max_read_depth: 10
+      log:
+        level: info
+        format: json
+        leak_sensitive_values: false
+
+  # The DSN comes from the CloudNativePG secret, like radar-hydra.
+  secret:
+    enabled: false
+
+  service:
+    read:
+      port: 4466
+      appProtocol: http
+    write:
+      port: 4467
+      appProtocol: http
+
+  ingress:
+    read:
+      enabled: false
+    write:
+      enabled: false
+
+  deployment:
+    extraEnv:
+      - name: DSN
+        valueFrom:
+          secretKeyRef:
+            name: radar-cloudnative-postgresql-keto
+            key: uri
+    extraVolumes:
+      - name: opl
+        configMap:
+          name: radar-keto-opl
+    extraVolumeMounts:
+      - name: opl
+        mountPath: /etc/keto-opl
+        readOnly: true
+
+# -- NetworkPolicy for the Keto pods. The write port (4467) accepts only management-portal;
+# the read port (4466) accepts the callers below. Set to `null` to render no policy.
+# Callers are matched by the `app.kubernetes.io/name` pod label in the release namespace.
+networkpolicy:
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  # write API: only management-portal syncs relations
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: management-portal
+    ports:
+    - port: 4467
+      protocol: TCP
+  # read API: permission checks
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: management-portal
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-self-enrolment-ui-auth
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: delegate-api
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: user-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: project-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: config-service
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: data-sources-service
+    ports:
+    - port: 4466
+      protocol: TCP
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-cloudnative-postgresql-cluster
+    ports:
+    - port: 5432
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
