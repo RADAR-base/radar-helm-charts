@@ -1,6 +1,9 @@
 # Oathkeeper access rules for platform-backend (spec §5.5, §5.8). One file per area: a deployment adds its own rule
 # files beside this one without editing it. Load with `access_rules.matching_strategy: regexp`.
 #
+# Difference from the source file in radar-platform-backend: every path-segment pattern also excludes `;` here (a `;` path parameter
+# cannot slip through a segment, as in mp.yaml and kratos.yaml). That is the only difference; the source needs the same edit.
+#
 # Deny by default: only the routes below are routed, each with its exact methods; everything else (unknown services,
 # health probes, delegate-mode endpoints SEP UI PR #117 expects such as /session, /oauth/*, /sources/.../devices/*)
 # gets Oathkeeper's 404. There is no catch-all: two rules matching one request make Oathkeeper answer 500.
@@ -24,7 +27,7 @@
 - id: platform-backend:delegate-api:project-status
   match:
     methods: [GET]
-    url: <https?>://<[^/]+>/api/v2/delegate/projects/<[^/]+>/status
+    url: <https?>://<[^/;]+>/api/v2/delegate/projects/<[^/;]+>/status
   upstream:
     url: http://delegate-api:8080
   authenticators:
@@ -37,7 +40,7 @@
 - id: platform-backend:delegate-api:read
   match:
     methods: [GET]
-    url: <https?>://<[^/]+>/api/v2/delegate/<(users(/[^/]+)?|participants(/[^/]+)?|projects(/[^/]+(/participants(/[^/]+)?|/groups)?)?|sources(/projects/[^/]+/participants/[^/]+)?|config/projects/[^/]+(/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/]+)?)?)>
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(users(/[^/;]+)?|participants(/[^/;]+)?|projects(/[^/;]+(/participants(/[^/;]+)?|/groups)?)?|sources(/projects/[^/;]+/participants/[^/;]+)?|config/projects/[^/;]+(/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?)>
   upstream:
     url: http://delegate-api:8080
   authenticators: &jwt
@@ -57,7 +60,7 @@
 - id: platform-backend:delegate-api:create
   match:
     methods: [POST]
-    url: <https?>://<[^/]+>/api/v2/delegate/<(users|participants|projects/[^/]+/groups|config/projects/[^/]+/questionnaires)>
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(users|participants|projects/[^/;]+/groups|config/projects/[^/;]+/questionnaires)>
   upstream:
     url: http://delegate-api:8080
   authenticators: *jwt
@@ -67,7 +70,7 @@
 - id: platform-backend:delegate-api:update
   match:
     methods: [PUT]
-    url: <https?>://<[^/]+>/api/v2/delegate/<(users/[^/]+|participants/[^/]+|config/projects/[^/]+(/protocol|/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/]+)?)?)>
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(users/[^/;]+|participants/[^/;]+|config/projects/[^/;]+(/protocol|/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?)>
   upstream:
     url: http://delegate-api:8080
   authenticators: *jwt
@@ -77,7 +80,7 @@
 - id: platform-backend:delegate-api:delete
   match:
     methods: [DELETE]
-    url: <https?>://<[^/]+>/api/v2/delegate/<(projects/[^/]+/groups/[^/]+|config/projects/[^/]+/questionnaires/[^/]+)>
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(projects/[^/;]+/groups/[^/;]+|config/projects/[^/;]+/questionnaires/[^/;]+)>
   upstream:
     url: http://delegate-api:8080
   authenticators: *jwt
@@ -88,7 +91,7 @@
 - id: platform-backend:user-service:read
   match:
     methods: [GET]
-    url: <https?>://<[^/]+>/user-service/project/<[^/]+>/<(users|user/[^/]+|user/email/[^/]+|participants|participants/[^/]+)>
+    url: <https?>://<[^/;]+>/user-service/project/<[^/;]+>/<(users|user/[^/;]+|user/email/[^/;]+|participants|participants/[^/;]+)>
   upstream:
     url: http://user-service:8081
   authenticators: *jwt
@@ -101,7 +104,7 @@
 - id: platform-backend:user-service:create
   match:
     methods: [POST]
-    url: <https?>://<[^/]+>/user-service/<(project/[^/]+/users|project/[^/]+/participants|recovery)>
+    url: <https?>://<[^/;]+>/user-service/<(project/[^/;]+/users|project/[^/;]+/participants|recovery)>
   upstream:
     url: http://user-service:8081
   authenticators: *jwt
@@ -111,7 +114,7 @@
 - id: platform-backend:user-service:update
   match:
     methods: [PUT]
-    url: <https?>://<[^/]+>/user-service/project/<[^/]+>/<(user/[^/]+|participants/[^/]+)>
+    url: <https?>://<[^/;]+>/user-service/project/<[^/;]+>/<(user/[^/;]+|participants/[^/;]+)>
   upstream:
     url: http://user-service:8081
   authenticators: *jwt
@@ -124,7 +127,7 @@
 - id: platform-backend:project-service:read
   match:
     methods: [GET]
-    url: <https?>://<[^/]+>/project-service/<projects(/[^/]+(/participants(/[^/]+)?|/groups)?)?>
+    url: <https?>://<[^/;]+>/project-service/<projects(/[^/;]+(/participants(/[^/;]+)?|/groups)?)?>
   upstream:
     url: http://project-service:8082
   authenticators: *jwt
@@ -137,7 +140,7 @@
 - id: platform-backend:project-service:create
   match:
     methods: [POST]
-    url: <https?>://<[^/]+>/project-service/projects/<[^/]+>/groups
+    url: <https?>://<[^/;]+>/project-service/projects/<[^/;]+>/groups
   upstream:
     url: http://project-service:8082
   authenticators: *jwt
@@ -147,7 +150,7 @@
 - id: platform-backend:project-service:delete
   match:
     methods: [DELETE]
-    url: <https?>://<[^/]+>/project-service/projects/<[^/]+>/groups/<[^/]+>
+    url: <https?>://<[^/;]+>/project-service/projects/<[^/;]+>/groups/<[^/;]+>
   upstream:
     url: http://project-service:8082
   authenticators: *jwt
@@ -157,7 +160,7 @@
 - id: platform-backend:config-service:read
   match:
     methods: [GET]
-    url: <https?>://<[^/]+>/config-service/projects/<[^/]+(/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/]+)?)?>
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+(/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?>
   upstream:
     url: http://config-service:8083
   authenticators: *jwt
@@ -170,7 +173,7 @@
 - id: platform-backend:config-service:create
   match:
     methods: [POST]
-    url: <https?>://<[^/]+>/config-service/projects/<[^/]+>/questionnaires
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+>/questionnaires
   upstream:
     url: http://config-service:8083
   authenticators: *jwt
@@ -180,7 +183,7 @@
 - id: platform-backend:config-service:update
   match:
     methods: [PUT]
-    url: <https?>://<[^/]+>/config-service/projects/<[^/]+(/protocol|/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/]+)?)?>
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+(/protocol|/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?>
   upstream:
     url: http://config-service:8083
   authenticators: *jwt
@@ -190,7 +193,7 @@
 - id: platform-backend:config-service:delete
   match:
     methods: [DELETE]
-    url: <https?>://<[^/]+>/config-service/projects/<[^/]+>/questionnaires/<[^/]+>
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+>/questionnaires/<[^/;]+>
   upstream:
     url: http://config-service:8083
   authenticators: *jwt
@@ -200,7 +203,7 @@
 - id: platform-backend:data-sources-service:read
   match:
     methods: [GET]
-    url: <https?>://<[^/]+>/data-sources-service/<(sources|projects/[^/]+/participants/[^/]+/sources)>
+    url: <https?>://<[^/;]+>/data-sources-service/<(sources|projects/[^/;]+/participants/[^/;]+/sources)>
   upstream:
     url: http://data-sources-service:8084
   authenticators: *jwt

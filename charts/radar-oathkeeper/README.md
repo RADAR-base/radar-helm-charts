@@ -28,7 +28,7 @@ One file per area is shipped in `files/rules/` and rendered into the ConfigMap `
 
 Unmatched paths get 404 (deny by default). The files are copied as text: only the upstream hosts are replaced from `upstreams`; the Go template text in them is never templated by Helm. Add your own files with `extraRules` and list them in `oathkeeper.oathkeeper.config.access_rules.repositories`.
 
-> **Known gap.** `platform-backend.yaml` does not yet carry the `[^/;]` path-segment hardening that `mp.yaml` and `kratos.yaml` have: its patterns use `[^/]+`, which accepts `;` path parameters. Fix this in radar-platform-backend and copy the file again.
+> **Hardening.** `platform-backend.yaml` uses `[^/;]+` for every path segment (as `mp.yaml` and `kratos.yaml` do), so `;` path parameters do not match. This is the only difference from the source file in radar-platform-backend, which still needs the same edit; until then do not copy it over this one.
 
 ### Tokens and JWKS
 

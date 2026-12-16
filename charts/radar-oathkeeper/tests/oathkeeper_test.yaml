@@ -11,6 +11,18 @@ tests:
       - matchRegex:
           path: data["platform-backend.yaml"]
           pattern: '\{\{ '
+  - it: platform-backend rules reject ; in every segment and keep Go template text
+    template: templates/rules-configmap.yaml
+    asserts:
+      - notMatchRegex:
+          path: data["platform-backend.yaml"]
+          pattern: '\[\^/\]\+'
+      - matchRegex:
+          path: data["platform-backend.yaml"]
+          pattern: '\[\^/;\]\+'
+      - matchRegex:
+          path: data["platform-backend.yaml"]
+          pattern: '\{\{ if and \.Extra\.client_id'
   - it: upstream hosts are replaced and none of the originals remain
     template: templates/rules-configmap.yaml
     asserts:
