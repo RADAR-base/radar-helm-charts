@@ -98,6 +98,18 @@ update-kratos:
 	@helm pull -d external --untar $(patsubst update-%,%,$@)/$(patsubst update-%,%,$@)
 	@echo ""
 
+update-keto:
+	@echo "Updating keto"
+	@rm -rf external/$(patsubst update-%,%,$@)
+	@helm repo add $(patsubst update-%,%,$@) https://k8s.ory.sh/helm/charts
+	@helm pull -d external --untar --version 0.65.0 $(patsubst update-%,%,$@)/$(patsubst update-%,%,$@)
+
+update-oathkeeper:
+	@echo "Updating oathkeeper"
+	@rm -rf external/$(patsubst update-%,%,$@)
+	@helm repo add $(patsubst update-%,%,$@) https://k8s.ory.sh/helm/charts
+	@helm pull -d external --untar --version 0.65.0 $(patsubst update-%,%,$@)/$(patsubst update-%,%,$@)
+
 update-hydra:
 	@echo "Updating Hydra"
 	@rm -rf external/$(patsubst update-%,%,$@)
