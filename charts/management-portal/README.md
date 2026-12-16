@@ -3,7 +3,7 @@
 # management-portal
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/management-portal)](https://artifacthub.io/packages/helm/radar-base/management-portal)
 
-![Version: 1.7.1](https://img.shields.io/badge/Version-1.7.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.0.0](https://img.shields.io/badge/AppVersion-3.0.0-informational?style=flat-square)
+![Version: 1.8.0](https://img.shields.io/badge/Version-1.8.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 3.0.0](https://img.shields.io/badge/AppVersion-3.0.0-informational?style=flat-square)
 
 A Helm chart for RADAR-Base Management Portal to manage projects and participants throughout RADAR-base.
 
@@ -125,6 +125,12 @@ A Helm chart for RADAR-Base Management Portal to manage projects and participant
 | identity_server.user_activation_flow_type | string | `"verification"` | The user activation flow type to use for Management Portal (e.g., recovery, verification) |
 | identity_server.user_activation_method | string | `"link"` | The user activation method to use for Management Portal (e.g., link, code) |
 | identity_server.admin_email | string | `"admin@example.com"` | The admin email to link to the admin service account. This account should only be used to set up admin-users |
+| identity_server.webhook_api_key.value | string | `""` | Key value; creates the key `api-key` in this chart's Secret. Ignored when existingSecret is set |
+| identity_server.webhook_api_key.existingSecret | string | `""` | Name of an existing Secret holding the key (for radar-kratos: radar-kratos-webhook-key) |
+| identity_server.webhook_api_key.existingSecretKey | string | `"api-key"` | Key inside the Secret |
+| authorization.backend | string | `"token"` | token | shadow | keto |
+| authorization.keto.readUrl | string | `""` | Keto read API, e.g. http://radar-keto-read:4466 (set for shadow and keto) |
+| authorization.keto.writeUrl | string | `""` | Keto write API, e.g. http://radar-keto-write:4467 (set for shadow and keto) |
 | authserver.internal | bool | `true` | Whether the authserver is the MP's internal authserver |
 | authserver.token_url | string | `"http://radar-hydra-public:4444/oauth2/token"` | The publicly accessible server URL for the authserver; needed when deviating from http(s)://server_name/auth |
 | authserver.admin_url | string | `"http://radar-hydra-admin:4445"` | The admin server URL for the authserver used for service-to-service requests. Only needs to be accessible from inside the cluster where the managementportal resides |
@@ -184,3 +190,10 @@ in `production.yaml.gotmpl`. If SOPS is used for secrets management, write the f
 management_portal:
   keystore: {{ exec "sops" (list "-d" "etc/keystore.p12.enc") | b64enc | quote }}
 ```
+
+### Kratos webhooks and Keto
+
+With an external Kratos (`identity_server.internal: false`) Kratos calls ManagementPortal webhooks with a shared key.
+Set `identity_server.webhook_api_key.existingSecret: radar-kratos-webhook-key` (key `api-key`, the Secret the radar-kratos chart reads); rendering fails if no key is set.
+`authorization.backend` is `token` (default, unchanged behaviour), `shadow` or `keto`; the last two need `authorization.keto.readUrl` and `writeUrl`
+(see the `radar-keto` chart). The NetworkPolicy admits Kratos, Oathkeeper and the self-enrolment auth app, and allows egress to Keto on 4466 and 4467.

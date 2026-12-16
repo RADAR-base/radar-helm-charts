@@ -58,9 +58,9 @@ hydra:
         logout: '{{ .Values.advertised_protocol }}://{{ .Values.server_name }}/study/auth/logout'
 
       log:
-        level: debug
+        level: info
         format: text
-        leak_sensitive_values: true
+        leak_sensitive_values: false
 
       strategies:
         access_token: jwt
@@ -179,6 +179,18 @@ oauth_clients:
       - http://localhost:3000
     skip_consent: true
     skip_logout_consent: false
+
+  # Machine client for the platform-backend delegate-api (client_credentials) to call ManagementPortal.
+  # Disabled: set enable: true AND a client_secret (an empty secret falls back to the literal "secret").
+  delegate-api:
+    enable: false
+    grantTypes:
+      - client_credentials
+    scope: PROJECT.READ
+    audience:
+      - res_ManagementPortal
+    client_secret: ""
+    tokenEndpointAuthMethod: client_secret_basic
 
   pRMT:
     enable: false

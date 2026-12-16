@@ -128,6 +128,27 @@ spec:
             value: {{ .Values.identity_server.user_activation_flow_type | quote }}
           - name: MANAGEMENTPORTAL_IDENTITYSERVER_USER_ACTIVATION_METHOD
             value: {{ .Values.identity_server.user_activation_method | quote }}
+          {{- $wh := .Values.identity_server.webhook_api_key }}
+          {{- if and (not .Values.identity_server.internal) (not $wh.value) (not $wh.existingSecret) }}
+          {{- fail "identity_server.webhook_api_key.value or .existingSecret (shared with radar-kratos: radar-kratos-webhook-key / api-key) is required when identity_server.internal=false" }}
+          {{- end }}
+          {{- if or $wh.value $wh.existingSecret }}
+          - name: MANAGEMENTPORTAL_IDENTITYSERVER_WEBHOOKAPIKEY
+            valueFrom:
+              secretKeyRef:
+                name: {{ $wh.existingSecret | default (include "common.names.fullname" .) }}
+                key: {{ $wh.existingSecretKey | default "api-key" }}
+          {{- end }}
+          - name: MANAGEMENTPORTAL_AUTHORIZATION_BACKEND
+            value: {{ .Values.authorization.backend | quote }}
+          {{- with .Values.authorization.keto.readUrl }}
+          - name: MANAGEMENTPORTAL_AUTHORIZATION_KETO_READURL
+            value: {{ . | quote }}
+          {{- end }}
+          {{- with .Values.authorization.keto.writeUrl }}
+          - name: MANAGEMENTPORTAL_AUTHORIZATION_KETO_WRITEURL
+            value: {{ . | quote }}
+          {{- end }}
           - name: MANAGEMENTPORTAL_AUTHSERVER_TOKENURL
             value: {{ tpl .Values.authserver.token_url . }}
           - name: MANAGEMENTPORTAL_AUTHSERVER_AUTHURL

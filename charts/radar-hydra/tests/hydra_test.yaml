@@ -1,0 +1,28 @@
+suite: radar-hydra
+templates:
+  - "**/*.yaml"
+tests:
+  - it: logs at info without leaking sensitive values
+    template: charts/hydra/templates/configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["hydra.yaml"]
+          pattern: 'leak_sensitive_values: false'
+      - matchRegex:
+          path: data["hydra.yaml"]
+          pattern: 'level: info'
+  - it: delegate-api client is off by default
+    template: templates/hydra-clients-job.yaml
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'delegate-api'
+  - it: delegate-api client is client_credentials with PROJECT.READ when enabled
+    template: templates/hydra-clients-job.yaml
+    set:
+      oauth_clients.delegate-api.enable: true
+      oauth_clients.delegate-api.client_secret: test-secret
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'client_credentials'

@@ -3,7 +3,7 @@
 # radar-hydra
 [![Artifact HUB](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/radar-hydra)](https://artifacthub.io/packages/helm/radar-base/radar-hydra)
 
-![Version: 0.3.5](https://img.shields.io/badge/Version-0.3.5-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2.2.0](https://img.shields.io/badge/AppVersion-v2.2.0-informational?style=flat-square)
+![Version: 0.4.0](https://img.shields.io/badge/Version-0.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: v2.2.0](https://img.shields.io/badge/AppVersion-v2.2.0-informational?style=flat-square)
 
 A ORY Hydra Helm chart for RADAR-base. ORY Hydra is a cloud native Identity and User Management system.
 
@@ -92,6 +92,12 @@ Consult the [documentation](https://artifacthub.io/packages/helm/ory/hydra) of t
 | oauth_clients.ManagementPortalapp.allowed_cors_origins[0] | string | `"http://localhost:3000"` |  |
 | oauth_clients.ManagementPortalapp.skip_consent | bool | `true` |  |
 | oauth_clients.ManagementPortalapp.skip_logout_consent | bool | `false` |  |
+| oauth_clients.delegate-api.enable | bool | `false` |  |
+| oauth_clients.delegate-api.grantTypes[0] | string | `"client_credentials"` |  |
+| oauth_clients.delegate-api.scope | string | `"PROJECT.READ"` |  |
+| oauth_clients.delegate-api.audience[0] | string | `"res_ManagementPortal"` |  |
+| oauth_clients.delegate-api.client_secret | string | `""` |  |
+| oauth_clients.delegate-api.tokenEndpointAuthMethod | string | `"client_secret_basic"` |  |
 | oauth_clients.pRMT.enable | bool | `false` |  |
 | oauth_clients.pRMT.audience[0] | string | `"res_gateway"` |  |
 | oauth_clients.pRMT.audience[1] | string | `"res_ManagementPortal"` |  |

@@ -280,6 +280,24 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: radar-upload-source-connector
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: kratos
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: oathkeeper
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-self-enrolment-ui-auth
   egress:
   - to:
     - ipBlock:
@@ -313,6 +331,18 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: kratos
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: keto
+    ports:
+      - port: 4466
+        protocol: TCP
+      - port: 4467
+        protocol: TCP
   - to:
     - namespaceSelector:
         matchLabels:
@@ -404,6 +434,25 @@ identity_server:
   user_activation_method: "link"
   # -- The admin email to link to the admin service account. This account should only be used to set up admin-users
   admin_email: admin@example.com
+  # Shared key Kratos sends as the Authorization header on webhook calls (min 32 printable ASCII chars, not starting with change-me).
+  # Required when internal=false. Prefer existingSecret: radar-kratos creates no Secret, share one: `radar-kratos-webhook-key`, key `api-key`.
+  webhook_api_key:
+    # -- Key value; creates the key `api-key` in this chart's Secret. Ignored when existingSecret is set
+    value: ""
+    # -- Name of an existing Secret holding the key (for radar-kratos: radar-kratos-webhook-key)
+    existingSecret: ""
+    # -- Key inside the Secret
+    existingSecretKey: api-key
+
+# Authorization backend (Keto). Default `token` keeps today's behaviour; `shadow` also checks Keto and logs differences; `keto` enforces Keto.
+authorization:
+  # -- token | shadow | keto
+  backend: token
+  keto:
+    # -- Keto read API, e.g. http://radar-keto-read:4466 (set for shadow and keto)
+    readUrl: ""
+    # -- Keto write API, e.g. http://radar-keto-write:4467 (set for shadow and keto)
+    writeUrl: ""
 
 authserver:
   # -- Whether the authserver is the MP's internal authserver
