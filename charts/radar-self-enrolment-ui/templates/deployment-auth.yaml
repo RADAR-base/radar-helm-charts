@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "radar-self-enrolment-ui.auth.fullname" . }}
+  namespace: {{ include "common.names.namespace" . | quote }}
+  labels: {{- include "radar-self-enrolment-ui.auth.labels" . | nindent 4 }}
+  {{- if .Values.commonAnnotations }}
+  annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
+  {{- end }}
+spec:
+  # One replica, no HPA and no PDB on purpose: Kratos v1.3.0 JSON Patch has no `test` op, so two pods
+  # updating the same identity can race. Recreate avoids two pods during a rollout. A PDB with
+  # minAvailable 1 would also block node drains.
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  selector:
+    matchLabels: {{- include "radar-self-enrolment-ui.auth.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "radar-self-enrolment-ui.auth.labels" . | nindent 8 }}
+        {{- with .Values.deployment.labels }}
+          {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.deployment.annotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "common.images.pullSecrets" (dict "images" (list .Values.authApp.image) "global" .Values.global) | nindent 6 }}
+      automountServiceAccountToken: {{ .Values.deployment.automountServiceAccountToken }}
+      terminationGracePeriodSeconds: {{ .Values.deployment.terminationGracePeriodSeconds }}
+      containers:
+        - name: auth
+          image: {{ include "radar-self-enrolment-ui.auth.image" . }}
+          imagePullPolicy: {{ .Values.authApp.image.pullPolicy | quote }}
+          env:
+          - name: BASEPATH
+            value: {{ .Values.basePath | quote }}
+          - name: ASSET_PREFIX
+            value: {{ .Values.authApp.assetPrefix | quote }}
+          - name: KRATOS_URL
+            value: {{ .Values.kratos.internalUrl | quote }}
+          - name: KRATOS_ADMIN_URL
+            value: {{ .Values.kratos.adminUrl | quote }}
+          - name: HYDRA_ADMIN_URL
+            value: {{ .Values.hydra.adminUrl | quote }}
+          - name: HYDRA_PUBLIC_URL
+            value: {{ .Values.hydra.internalUrl | quote }}
+          - name: NEXT_PUBLIC_HYDRA_PUBLIC_URL
+            value: {{ tpl .Values.hydra.browserUrl . | quote }}
+          - name: KETO_READ_URL
+            value: {{ .Values.keto.readUrl | quote }}
+          {{- with .Values.platformBackendUrl }}
+          - name: PLATFORM_BACKEND_URL
+            value: {{ . | quote }}
+          {{- end }}
+          - name: ARMT_CLIENT_ID
+            value: {{ .Values.auth.armt.clientId | quote }}
+          - name: PRMT_CLIENT_ID
+            value: {{ .Values.auth.prmt.clientId | quote }}
+          - name: SEP_CLIENT_ID
+            value: {{ .Values.auth.sep.clientId | quote }}
+          {{- range $env, $key := dict "ARMT_CLIENT_SECRET" "armtClientSecret" "PRMT_CLIENT_SECRET" "prmtClientSecret" "SEP_CLIENT_SECRET" "sepClientSecret" "INTERNAL_API_KEY" "internalApiKey" "TOKEN_HOOK_API_KEY" "tokenHookApiKey" }}
+          - name: {{ $env }}
+            valueFrom:
+              secretKeyRef:
+                name: {{ include "radar-self-enrolment-ui.secretname" $ }}
+                key: {{ $key }}
+          {{- end }}
+          - name: NEXT_PUBLIC_ARMT_REDIRECT_URI
+            value: {{ tpl .Values.auth.armt.redirectUri . | quote }}
+          - name: NEXT_PUBLIC_PRMT_REDIRECT_URI
+            value: {{ tpl .Values.auth.prmt.redirectUri . | quote }}
+          - name: NEXT_PUBLIC_SEP_REDIRECT_URI
+            value: {{ tpl .Values.auth.sep.redirectUri . | quote }}
+          {{- with .Values.authApp.extraEnv }}
+            {{- toYaml . | nindent 10 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 3001
+              protocol: TCP
+          {{- with .Values.authApp.readinessProbe }}
+          readinessProbe: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.authApp.resources | nindent 12 }}
+          {{- if .Values.securityContext }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- end }}
+      {{- with .Values.deployment.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.deployment.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}

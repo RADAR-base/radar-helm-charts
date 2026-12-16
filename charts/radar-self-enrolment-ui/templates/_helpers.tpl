@@ -90,3 +90,37 @@ Arguments (dict):
 {{- $secretData := (get $secretObj "data") | default dict }}
 {{- get $secretData .key | b64dec }}
 {{- end -}}
+
+{{/*
+Auth app (second Deployment): names and labels. The portal keeps the chart name.
+*/}}
+{{- define "radar-self-enrolment-ui.auth.name" -}}
+{{- printf "%s-auth" (include "radar-self-enrolment-ui.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "radar-self-enrolment-ui.auth.fullname" -}}
+{{- printf "%s-auth" (include "radar-self-enrolment-ui.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{- define "radar-self-enrolment-ui.auth.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "radar-self-enrolment-ui.auth.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "radar-self-enrolment-ui.auth.labels" -}}
+helm.sh/chart: {{ include "radar-self-enrolment-ui.chart" . }}
+{{ include "radar-self-enrolment-ui.auth.selectorLabels" . }}
+{{- if .Chart.AppVersion }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- end }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{- define "radar-self-enrolment-ui.auth.image" -}}
+{{ include "common.images.image" (dict "imageRoot" .Values.authApp.image "global" .Values.global "chart" .Chart ) }}
+{{- end -}}
+
+{{/* In-cluster URL of the auth app, used by the portal. */}}
+{{- define "radar-self-enrolment-ui.auth.internalUrl" -}}
+{{- .Values.authApp.internalUrl | default (printf "http://%s:%v" (include "radar-self-enrolment-ui.auth.fullname" .) .Values.authApp.service.port) -}}
+{{- end -}}

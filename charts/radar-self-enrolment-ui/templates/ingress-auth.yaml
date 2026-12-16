@@ -1,0 +1,40 @@
+{{- if .Values.ingress.enabled -}}
+{{- /* The auth app is served under {basePath}/auth and /_rse_auth (assets). The prefix is not stripped.
+Nothing here routes /api/internal; the auth middleware also answers 404 for it. */ -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "radar-self-enrolment-ui.auth.fullname" . }}
+  namespace: {{ include "common.names.namespace" . | quote }}
+  labels: {{- include "radar-self-enrolment-ui.auth.labels" . | nindent 4 }}
+  annotations:
+    {{- if or .Values.ingress.annotations .Values.commonAnnotations }}
+    {{- $annotations := include "common.tplvalues.merge" ( dict "values" ( list .Values.ingress.annotations .Values.commonAnnotations ) "context" . ) }}
+    {{- include "common.tplvalues.render" ( dict "value" $annotations "context" $) | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.ingressClassName | quote }}
+{{- if and .Values.ingress.tls (not .Values.disable_tls) }}
+  tls:
+    - hosts:
+      {{- range .Values.ingress.hosts }}
+        - {{ tpl . $ | quote }}
+      {{- end }}
+      secretName: {{ .Values.ingress.tls.secretName }}
+{{- end }}
+  rules:
+  {{- range .Values.ingress.hosts }}
+    - host: {{ tpl . $ | quote }}
+      http:
+        paths:
+        {{- range $.Values.ingress.authPaths }}
+          - path: {{ tpl . $ | quote }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "radar-self-enrolment-ui.auth.fullname" $ }}
+                port:
+                  name: http
+        {{- end }}
+  {{- end }}
+{{- end }}

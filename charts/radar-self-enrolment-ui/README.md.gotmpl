@@ -11,6 +11,17 @@
 
 {{ template "chart.sourcesSection" . }}
 
+## Two apps (0.5.0)
+
+The chart runs two Deployments from the self-enrolment UI monorepo:
+
+- **portal** (port 3000, `radar-self-enrolment-ui-portal` image): the study UI. HPA and PDB apply here only. It gets no Ory admin URL, no client secret and no token hook key.
+- **auth** (port 3001, `radar-self-enrolment-ui-auth` image, Service `<fullname>-auth`): Kratos/Hydra/Keto logic, client secrets, token hook. One replica, `Recreate`, no HPA, no PDB: Kratos v1.3.0 JSON Patch has no `test` operation, so two pods could race on one identity.
+
+Routing (Ingress and Gateway API): `{basePath}/auth` and `/_rse_auth` go to auth with the prefix kept; the rest of `{basePath}` goes to the portal. `/api/internal` is never routed. The auth middleware also answers 404 for it, and the auth NetworkPolicy admits only the ingress controller, the portal and Hydra. Hydra's `token_hook.url` stays on the portal (`/study/api/token-hook`), which forwards to auth via `AUTH_INTERNAL_URL`.
+
+Breaking changes from 0.4.x: new image names (`-portal`, `-auth`), env `KRATOS_INTERNAL_URL` is now `KRATOS_URL`, `GATEWAY_URL`, `MP_CONFIG_BASE_URL`, `COOKIE_SECRET` and `CSRF_*` are no longer set (the apps do not read them), new Secret key `internalApiKey`. Check that both images are published before you upgrade.
+
 {{ template "common.prerequisiteswithhpaandgatewayapi" . }}
 
 {{ template "chart.requirementsSection" . }}

@@ -2,7 +2,7 @@
 
 # radar-self-enrolment-ui
 
-![Version: 0.4.3](https://img.shields.io/badge/Version-0.4.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 A Helm chart for RADAR-base Self Enrolment UI
 
@@ -18,6 +18,17 @@ A Helm chart for RADAR-base Self Enrolment UI
 ## Source Code
 
 * <https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-self-enrolment-ui>
+
+## Two apps (0.5.0)
+
+The chart runs two Deployments from the self-enrolment UI monorepo:
+
+- **portal** (port 3000, `radar-self-enrolment-ui-portal` image): the study UI. HPA and PDB apply here only. It gets no Ory admin URL, no client secret and no token hook key.
+- **auth** (port 3001, `radar-self-enrolment-ui-auth` image, Service `<fullname>-auth`): Kratos/Hydra/Keto logic, client secrets, token hook. One replica, `Recreate`, no HPA, no PDB: Kratos v1.3.0 JSON Patch has no `test` operation, so two pods could race on one identity.
+
+Routing (Ingress and Gateway API): `{basePath}/auth` and `/_rse_auth` go to auth with the prefix kept; the rest of `{basePath}` goes to the portal. `/api/internal` is never routed. The auth middleware also answers 404 for it, and the auth NetworkPolicy admits only the ingress controller, the portal and Hydra. Hydra's `token_hook.url` stays on the portal (`/study/api/token-hook`), which forwards to auth via `AUTH_INTERNAL_URL`.
+
+Breaking changes from 0.4.x: new image names (`-portal`, `-auth`), env `KRATOS_INTERNAL_URL` is now `KRATOS_URL`, `GATEWAY_URL`, `MP_CONFIG_BASE_URL`, `COOKIE_SECRET` and `CSRF_*` are no longer set (the apps do not read them), new Secret key `internalApiKey`. Check that both images are published before you upgrade.
 
 ## Prerequisites
 * Kubernetes 1.28+
@@ -40,15 +51,15 @@ A Helm chart for RADAR-base Self Enrolment UI
 | replicaCount | int | `1` | Number of replicas in deployment |
 | revisionHistoryLimit | int | `5` | Number of revisions kept in history |
 | image.registry | string | `"ghcr.io"` | Image registry |
-| image.repository | string | `"radar-base/radar-self-enrolment-ui"` | Image repository |
+| image.repository | string | `"radar-base/radar-self-enrolment-ui-portal"` | Image repository |
 | image.tag | string | `nil` | Image tag (immutable tags are recommended) Overrides the image tag whose default is the chart appVersion. |
 | image.digest | string | `""` | Image digest in the way sha256:aa.... Please note this parameter, if set, will override the tag |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | image.pullSecrets | list | `[]` | Optionally specify an array of imagePullSecrets. Secrets must be manually created in the namespace. e.g: pullSecrets:   - myRegistryKeySecretName  |
 | nameOverride | string | `""` | String to partially override radar-self-enrolment-ui.fullname template with a string (will prepend the release name) |
 | fullnameOverride | string | `""` | String to fully override radar-self-enrolment-ui.fullname template with a string |
-| config.csrfCookieName | string | `"radar_csrf"` |  |
-| config.secrets | object | `{}` |  |
+| config.csrfCookieName | string | `"radar_csrf"` | Unused since 0.5.0 (the apps no longer read it) |
+| config.secrets | object | `{}` | Optional fixed secret values: tokenHookApiKey, internalApiKey (generated when empty). `cookie` and `csrfCookie` are no longer read by the apps. |
 | service.type | string | `"ClusterIP"` |  |
 | service.loadBalancerIP | string | `""` | The load balancer IP |
 | service.nodePort | string | `""` |  |
@@ -63,6 +74,7 @@ A Helm chart for RADAR-base Self Enrolment UI
 | ingress.enabled | bool | `true` | Enable ingress controller resource |
 | ingress.annotations | object | check values.yaml | Annotations that define default ingress class, certificate issuer |
 | ingress.path | string | `"/study(/|$)(.*)"` | Path within the url structure |
+| ingress.authPaths | list | `["/{{ .Values.basePath }}/auth","/_rse_auth"]` | Paths served by the auth app (Prefix match, never stripped). They are more specific than `path`. If your ingress controller sorts regex paths by length (ingress-nginx with use-regex), the portal regex is longer than these; then use regex forms such as "/study/auth(/|$)(.*)" here. |
 | ingress.pathType | string | `"ImplementationSpecific"` | Ingress Path type |
 | ingress.ingressClassName | string | `"nginx"` | IngressClass that will be be used to implement the Ingress (Kubernetes 1.18+) |
 | ingress.hosts | list | `["{{ .Values.server_name }}"]` | Hosts to accept requests from |
@@ -78,6 +90,7 @@ A Helm chart for RADAR-base Self Enrolment UI
 | gatewayAPI.https.sectionName | string | `""` | Listener sectionName on the Gateway (optional) |
 | gatewayAPI.pathType | string | `"PathPrefix"` | Path match type (PathPrefix, Exact or RegularExpression) |
 | gatewayAPI.path | string | `"/study"` | Path to match within the URL structure. The ingress path ("/study(/|$)(.*)") is an nginx regex capture with no rewrite-target, so it is functionally a prefix match on /study; PathPrefix is the Gateway API equivalent. |
+| gatewayAPI.authPaths | list | `["/{{ .Values.basePath }}/auth","/_rse_auth"]` | Paths served by the auth app (PathPrefix, never stripped) |
 | gatewayAPI.filters | list | `[]` | Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier) |
 | gatewayAPI.httpsRedirect | object | `{"enabled":true,"port":80,"sectionName":"","statusCode":301}` | HTTP->HTTPS redirect route (equivalent to nginx force-TLS behaviour) |
 | gatewayAPI.httpsRedirect.enabled | bool | `true` | Enable a second HTTPRoute that 301-redirects HTTP traffic to HTTPS |
@@ -134,6 +147,15 @@ A Helm chart for RADAR-base Self Enrolment UI
 | startupProbe.successThreshold | int | `1` | Success threshold for startupProbe |
 | startupProbe.failureThreshold | int | `30` | Failure threshold for startupProbe |
 | networkpolicy | object | check `values.yaml` | Network policy defines who can access this application and who this applications has access to |
+| backendMode | string | `"direct"` | Backend mode of the portal: `direct` (through the auth app, no platform-backend) or `delegate` (needs platformBackendUrl) |
+| platformBackendUrl | string | `""` | platform-backend URL. Optional in direct mode (project-status check only), required for delegate |
+| keto.readUrl | string | `"http://radar-keto-read:4466"` | Keto read API used by the auth app (see the radar-keto chart) |
+| authApp | object | `{"assetPrefix":"/_rse_auth","extraEnv":[],"image":{"digest":"","pullPolicy":"IfNotPresent","pullSecrets":[],"registry":"ghcr.io","repository":"radar-base/radar-self-enrolment-ui-auth","tag":null},"internalUrl":"","networkpolicy":{"egress":[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"kratos"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"hydra"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"keto"}}}]},{"ports":[{"port":53,"protocol":"UDP"},{"port":53,"protocol":"TCP"}],"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"kube-system"}},"podSelector":{"matchLabels":{"k8s-app":"kube-dns"}}}]}],"ingress":[{"from":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"ingress-nginx"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"radar-self-enrolment-ui"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"hydra"}}}]}],"policyTypes":["Ingress","Egress"]},"readinessProbe":{},"resources":{},"service":{"port":80}}` | Auth app: the second Deployment. It holds the Ory credentials and is not scaled out. |
+| authApp.image.repository | string | `"radar-base/radar-self-enrolment-ui-auth"` | Image repository of the auth app (built by the radar-self-enrolment-ui repo, one image per app) |
+| authApp.assetPrefix | string | `"/_rse_auth"` | Static asset prefix of the auth app; must equal the ASSET_PREFIX the image was built with |
+| authApp.internalUrl | string | `""` | Override the URL the portal uses to reach the auth app (default: its Service) |
+| authApp.readinessProbe | object | `{}` | Optional readinessProbe (raw), e.g. httpGet /api/health on port http |
+| authApp.networkpolicy | object | check `values.yaml` | Network policy of the auth app: ingress controller, portal and Hydra (token hook) only. The middleware also answers 404 for /api/internal on requests that arrive with the public prefix. |
 | basePath | string | `"study"` |  |
 | auth.armt.clientId | string | `"aRMT"` |  |
 | auth.armt.clientSecret | string | `""` |  |
@@ -166,7 +188,7 @@ A Helm chart for RADAR-base Self Enrolment UI
 | hpa.targetMemory | string | `nil` | Target Memory utilization percentage |
 # radar-self-enrolment-ui
 
-![Version: 0.4.3](https://img.shields.io/badge/Version-0.4.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
+![Version: 0.5.0](https://img.shields.io/badge/Version-0.5.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.1.0](https://img.shields.io/badge/AppVersion-0.1.0-informational?style=flat-square)
 
 A Helm chart for RADAR-base Self Enrolment UI
 
@@ -197,15 +219,15 @@ A Helm chart for RADAR-base Self Enrolment UI
 | replicaCount | int | `1` | Number of replicas in deployment |
 | revisionHistoryLimit | int | `5` | Number of revisions kept in history |
 | image.registry | string | `"ghcr.io"` | Image registry |
-| image.repository | string | `"radar-base/radar-self-enrolment-ui"` | Image repository |
+| image.repository | string | `"radar-base/radar-self-enrolment-ui-portal"` | Image repository |
 | image.tag | string | `nil` | Image tag (immutable tags are recommended) Overrides the image tag whose default is the chart appVersion. |
 | image.digest | string | `""` | Image digest in the way sha256:aa.... Please note this parameter, if set, will override the tag |
 | image.pullPolicy | string | `"IfNotPresent"` | Image pull policy |
 | image.pullSecrets | list | `[]` | Optionally specify an array of imagePullSecrets. Secrets must be manually created in the namespace. e.g: pullSecrets:   - myRegistryKeySecretName  |
 | nameOverride | string | `""` | String to partially override radar-self-enrolment-ui.fullname template with a string (will prepend the release name) |
 | fullnameOverride | string | `""` | String to fully override radar-self-enrolment-ui.fullname template with a string |
-| config.csrfCookieName | string | `"radar_csrf"` |  |
-| config.secrets | object | `{}` |  |
+| config.csrfCookieName | string | `"radar_csrf"` | Unused since 0.5.0 (the apps no longer read it) |
+| config.secrets | object | `{}` | Optional fixed secret values: tokenHookApiKey, internalApiKey (generated when empty). `cookie` and `csrfCookie` are no longer read by the apps. |
 | service.type | string | `"ClusterIP"` |  |
 | service.loadBalancerIP | string | `""` | The load balancer IP |
 | service.nodePort | string | `""` |  |
@@ -220,6 +242,7 @@ A Helm chart for RADAR-base Self Enrolment UI
 | ingress.enabled | bool | `true` | Enable ingress controller resource |
 | ingress.annotations | object | check values.yaml | Annotations that define default ingress class, certificate issuer |
 | ingress.path | string | `"/study(/|$)(.*)"` | Path within the url structure |
+| ingress.authPaths | list | `["/{{ .Values.basePath }}/auth","/_rse_auth"]` | Paths served by the auth app (Prefix match, never stripped). They are more specific than `path`. If your ingress controller sorts regex paths by length (ingress-nginx with use-regex), the portal regex is longer than these; then use regex forms such as "/study/auth(/|$)(.*)" here. |
 | ingress.pathType | string | `"ImplementationSpecific"` | Ingress Path type |
 | ingress.ingressClassName | string | `"nginx"` | IngressClass that will be be used to implement the Ingress (Kubernetes 1.18+) |
 | ingress.hosts | list | `["{{ .Values.server_name }}"]` | Hosts to accept requests from |
@@ -235,6 +258,7 @@ A Helm chart for RADAR-base Self Enrolment UI
 | gatewayAPI.https.sectionName | string | `""` | Listener sectionName on the Gateway (optional) |
 | gatewayAPI.pathType | string | `"PathPrefix"` | Path match type (PathPrefix, Exact or RegularExpression) |
 | gatewayAPI.path | string | `"/study"` | Path to match within the URL structure. The ingress path ("/study(/|$)(.*)") is an nginx regex capture with no rewrite-target, so it is functionally a prefix match on /study; PathPrefix is the Gateway API equivalent. |
+| gatewayAPI.authPaths | list | `["/{{ .Values.basePath }}/auth","/_rse_auth"]` | Paths served by the auth app (PathPrefix, never stripped) |
 | gatewayAPI.filters | list | `[]` | Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier) |
 | gatewayAPI.httpsRedirect | object | `{"enabled":true,"port":80,"sectionName":"","statusCode":301}` | HTTP->HTTPS redirect route (equivalent to nginx force-TLS behaviour) |
 | gatewayAPI.httpsRedirect.enabled | bool | `true` | Enable a second HTTPRoute that 301-redirects HTTP traffic to HTTPS |
@@ -291,6 +315,15 @@ A Helm chart for RADAR-base Self Enrolment UI
 | startupProbe.successThreshold | int | `1` | Success threshold for startupProbe |
 | startupProbe.failureThreshold | int | `30` | Failure threshold for startupProbe |
 | networkpolicy | object | check `values.yaml` | Network policy defines who can access this application and who this applications has access to |
+| backendMode | string | `"direct"` | Backend mode of the portal: `direct` (through the auth app, no platform-backend) or `delegate` (needs platformBackendUrl) |
+| platformBackendUrl | string | `""` | platform-backend URL. Optional in direct mode (project-status check only), required for delegate |
+| keto.readUrl | string | `"http://radar-keto-read:4466"` | Keto read API used by the auth app (see the radar-keto chart) |
+| authApp | object | `{"assetPrefix":"/_rse_auth","extraEnv":[],"image":{"digest":"","pullPolicy":"IfNotPresent","pullSecrets":[],"registry":"ghcr.io","repository":"radar-base/radar-self-enrolment-ui-auth","tag":null},"internalUrl":"","networkpolicy":{"egress":[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"kratos"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"hydra"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"keto"}}}]},{"ports":[{"port":53,"protocol":"UDP"},{"port":53,"protocol":"TCP"}],"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"kube-system"}},"podSelector":{"matchLabels":{"k8s-app":"kube-dns"}}}]}],"ingress":[{"from":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"ingress-nginx"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"radar-self-enrolment-ui"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}"}},"podSelector":{"matchLabels":{"app.kubernetes.io/name":"hydra"}}}]}],"policyTypes":["Ingress","Egress"]},"readinessProbe":{},"resources":{},"service":{"port":80}}` | Auth app: the second Deployment. It holds the Ory credentials and is not scaled out. |
+| authApp.image.repository | string | `"radar-base/radar-self-enrolment-ui-auth"` | Image repository of the auth app (built by the radar-self-enrolment-ui repo, one image per app) |
+| authApp.assetPrefix | string | `"/_rse_auth"` | Static asset prefix of the auth app; must equal the ASSET_PREFIX the image was built with |
+| authApp.internalUrl | string | `""` | Override the URL the portal uses to reach the auth app (default: its Service) |
+| authApp.readinessProbe | object | `{}` | Optional readinessProbe (raw), e.g. httpGet /api/health on port http |
+| authApp.networkpolicy | object | check `values.yaml` | Network policy of the auth app: ingress controller, portal and Hydra (token hook) only. The middleware also answers 404 for /api/internal on requests that arrive with the public prefix. |
 | basePath | string | `"study"` |  |
 | auth.armt.clientId | string | `"aRMT"` |  |
 | auth.armt.clientSecret | string | `""` |  |
@@ -323,4 +356,4 @@ A Helm chart for RADAR-base Self Enrolment UI
 | hpa.targetMemory | string | `nil` | Target Memory utilization percentage |
 
 ----------------------------------------------
-Autogenerated from chart metadata using [helm-docs v1.14.2](https://github.com/norwoodj/helm-docs/releases/v1.14.2)
+Autogenerated from chart metadata using [helm-docs v1.11.0](https://github.com/norwoodj/helm-docs/releases/v1.11.0)

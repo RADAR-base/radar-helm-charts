@@ -1,0 +1,188 @@
+suite: radar-self-enrolment-ui split
+templates:
+  - "**/*.yaml"
+tests:
+  - it: auth is a single recreate replica with its own labels and port 3001
+    template: templates/deployment-auth.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: radar-self-enrolment-ui-auth
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3001
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: radar-self-enrolment-ui-auth
+  - it: auth gets Ory and Keto settings and secrets
+    template: templates/deployment-auth.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KRATOS_URL
+            value: http://radar-kratos-public:80
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KRATOS_ADMIN_URL
+            value: http://radar-kratos-admin/admin
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HYDRA_ADMIN_URL
+            value: http://radar-hydra-admin:4445/admin
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KETO_READ_URL
+            value: http://radar-keto-read:4466
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: BASEPATH
+            value: study
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ASSET_PREFIX
+            value: /_rse_auth
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: INTERNAL_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-radar-self-enrolment-ui
+                key: internalApiKey
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TOKEN_HOOK_API_KEY
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-radar-self-enrolment-ui
+                key: tokenHookApiKey
+  - it: portal runs direct mode with no Ory admin URLs and no client secrets
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3000
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: BACKEND_MODE
+            value: direct
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AUTH_INTERNAL_URL
+            value: http://RELEASE-NAME-radar-self-enrolment-ui-auth:80
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: KRATOS_ADMIN_URL
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: HYDRA_ADMIN_URL
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: SEP_CLIENT_SECRET
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: TOKEN_HOOK_API_KEY
+  - it: auth service targets the auth pods on 3001
+    template: templates/service-auth.yaml
+    asserts:
+      - equal:
+          path: spec.selector["app.kubernetes.io/name"]
+          value: radar-self-enrolment-ui-auth
+      - equal:
+          path: "spec.ports[0].targetPort"
+          value: http
+  - it: ingress routes auth paths to auth and never internal api
+    template: templates/ingress-auth.yaml
+    asserts:
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /study/auth
+      - equal:
+          path: spec.rules[0].http.paths[1].path
+          value: /_rse_auth
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service.name
+          value: RELEASE-NAME-radar-self-enrolment-ui-auth
+      - notMatchRegex:
+          path: spec.rules[0].http.paths[0].path
+          pattern: internal
+  - it: gateway route sends auth paths to auth and the rest to the portal
+    template: templates/gwapi.yaml
+    set:
+      gatewayAPI.enabled: true
+    documentIndex: 0
+    asserts:
+      - lengthEqual:
+          path: spec.rules
+          count: 2
+      - equal:
+          path: spec.rules[1].matches[0].path.value
+          value: /study/auth
+      - equal:
+          path: spec.rules[1].backendRefs[0].name
+          value: RELEASE-NAME-radar-self-enrolment-ui-auth
+      - equal:
+          path: spec.rules[0].matches[0].path.value
+          value: /study
+      - notExists:
+          path: spec.rules[1].filters
+  - it: auth has no HPA or PDB
+    set:
+      hpa.enabled: true
+      podDisruptionBudget.enabled: true
+    asserts:
+      - matchRegex:
+          path: spec.scaleTargetRef.name
+          pattern: 'ui$'
+        template: templates/hpa.yaml
+      - matchRegex:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          pattern: 'ui$'
+        template: templates/poddisruptionbudget.yaml
+  - it: auth network policy admits ingress, portal and hydra
+    template: templates/networkpolicy-auth.yaml
+    asserts:
+      - matchRegex:
+          path: spec.podSelector.matchLabels["app.kubernetes.io/name"]
+          pattern: radar-self-enrolment-ui-auth
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-self-enrolment-ui
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: hydra

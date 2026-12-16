@@ -14,7 +14,7 @@ image:
   # -- Image registry
   registry: ghcr.io
   # -- Image repository
-  repository: radar-base/radar-self-enrolment-ui
+  repository: radar-base/radar-self-enrolment-ui-portal
   # -- Image tag (immutable tags are recommended)
   # Overrides the image tag whose default is the chart appVersion.
   tag:
@@ -37,7 +37,9 @@ fullnameOverride: ""
 
 ## -- Application config
 config:
+  # -- Unused since 0.5.0 (the apps no longer read it)
   csrfCookieName: "radar_csrf"
+  # -- Optional fixed secret values: tokenHookApiKey, internalApiKey (generated when empty). `cookie` and `csrfCookie` are no longer read by the apps.
   secrets: {}
 
 ## -- Service configuration
@@ -82,6 +84,12 @@ ingress:
     cert-manager.io/cluster-issuer: letsencrypt-prod
   # -- Path within the url structure
   path: "/study(/|$)(.*)"
+  # -- Paths served by the auth app (Prefix match, never stripped). They are more specific than `path`.
+  # If your ingress controller sorts regex paths by length (ingress-nginx with use-regex), the portal regex
+  # is longer than these; then use regex forms such as "/study/auth(/|$)(.*)" here.
+  authPaths:
+    - "/{{ .Values.basePath }}/auth"
+    - "/_rse_auth"
   # -- Ingress Path type
   pathType: ImplementationSpecific
   # -- IngressClass that will be be used to implement the Ingress (Kubernetes 1.18+)
@@ -124,6 +132,10 @@ gatewayAPI:
   # is functionally a prefix match on /study; PathPrefix is the Gateway API
   # equivalent.
   path: /study
+  # -- Paths served by the auth app (PathPrefix, never stripped)
+  authPaths:
+    - "/{{ .Values.basePath }}/auth"
+    - "/_rse_auth"
   # -- Additional HTTPRoute filters (e.g. URLRewrite, RequestHeaderModifier)
   filters: []
   # -- HTTP->HTTPS redirect route (equivalent to nginx force-TLS behaviour)
@@ -331,6 +343,12 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: radar-gateway
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-self-enrolment-ui-auth
   - to:
     - namespaceSelector:
         matchLabels:
@@ -345,6 +363,95 @@ networkpolicy:
         protocol: TCP
 
 # Application specific configuration
+
+# -- Backend mode of the portal: `direct` (through the auth app, no platform-backend) or `delegate` (needs platformBackendUrl)
+backendMode: direct
+# -- platform-backend URL. Optional in direct mode (project-status check only), required for delegate
+platformBackendUrl: ""
+
+keto:
+  # -- Keto read API used by the auth app (see the radar-keto chart)
+  readUrl: "http://radar-keto-read:4466"
+
+# -- Auth app: the second Deployment. It holds the Ory credentials and is not scaled out.
+authApp:
+  image:
+    registry: ghcr.io
+    # -- Image repository of the auth app (built by the radar-self-enrolment-ui repo, one image per app)
+    repository: radar-base/radar-self-enrolment-ui-auth
+    tag:
+    digest: ""
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  # -- Static asset prefix of the auth app; must equal the ASSET_PREFIX the image was built with
+  assetPrefix: /_rse_auth
+  service:
+    port: 80
+  # -- Override the URL the portal uses to reach the auth app (default: its Service)
+  internalUrl: ""
+  resources: {}
+  extraEnv: []
+  # -- Optional readinessProbe (raw), e.g. httpGet /api/health on port http
+  readinessProbe: {}
+  # -- Network policy of the auth app: ingress controller, portal and Hydra (token hook) only.
+  # The middleware also answers 404 for /api/internal on requests that arrive with the public prefix.
+  # @default -- check `values.yaml`
+  networkpolicy:
+    policyTypes:
+    - Ingress
+    - Egress
+    ingress:
+    - from:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: ingress-nginx
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: radar-self-enrolment-ui
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: hydra
+    egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: kratos
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: hydra
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: keto
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
 
 # Base path for the application
 basePath: "study"
