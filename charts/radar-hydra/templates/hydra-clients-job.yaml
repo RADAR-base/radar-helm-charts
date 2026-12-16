@@ -29,6 +29,9 @@ spec:
 
               {{- range $name, $client := .Values.oauth_clients }}
               {{- if (default false $client.enable) }}
+              {{- if and (eq $name "delegate-api") (not $client.client_secret) }}
+              {{- fail "oauth_clients.delegate-api.client_secret must be set when the delegate-api client is enabled" }}
+              {{- end }}
 
               echo "Processing client: {{ $name }}"
               CLIENT_ID="{{ $name }}"

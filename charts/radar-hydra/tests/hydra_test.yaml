@@ -26,3 +26,18 @@ tests:
       - matchRegex:
           path: spec.template.spec.containers[0].args[0]
           pattern: 'client_credentials'
+  - it: delegate-api enabled without client_secret fails to render
+    template: templates/hydra-clients-job.yaml
+    set:
+      oauth_clients.delegate-api.enable: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "oauth_clients.delegate-api.client_secret must be set when the delegate-api client is enabled"
+  - it: other clients are not forced to set a client_secret
+    template: templates/hydra-clients-job.yaml
+    set:
+      oauth_clients.pRMT.enable: true
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'pRMT'
