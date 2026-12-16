@@ -61,6 +61,33 @@ Unmatched paths get 404 (deny by default). The files are copied as text: only th
 
 `oathkeeper.ingress.proxy` (nginx) and `gatewayAPI.proxy` (HTTPRoute) are off by default. When on, the anonymous `GET /api/v2/delegate/projects/<name>/status` path gets its own Ingress with `limit-rps` (`statusRateLimit.rps`). With Gateway API the rate limit has to be set with your implementation's own policy.
 
+### NetworkPolicy callers
+
+Callers are matched by pod label in the release namespace. platform-backend pods must carry these `app.kubernetes.io/name` labels, or the policy blocks them (and their JWKS fetch on 4456).
+
+| Caller | Pod label `app.kubernetes.io/name` | Namespace | Port |
+|---|---|---|---|
+| ingress controller (proxy) | `ingress-nginx` | release namespace | 4455 |
+| platform-backend services (id_token JWKS) | `delegate-api`, `user-service`, `project-service`, `config-service`, `data-sources-service` | release namespace | 4456 |
+
+If the ingress controller runs in another namespace (the usual ingress-nginx install does), override the rule. Helm replaces lists, so copy the full default `networkpolicy.ingress` from `values.yaml` and change the first entry:
+
+```yaml
+networkpolicy:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - port: 4455
+          protocol: TCP
+    # ... the 4456 rule for platform-backend from values.yaml
+```
+
 ## Maintainers
 
 | Name | Email | Url |

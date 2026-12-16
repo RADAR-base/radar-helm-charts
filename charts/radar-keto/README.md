@@ -39,6 +39,35 @@ The read API (4466) and the write API (4467) have no Ingress. Write is reachable
 
 The vendored chart defines `keto.config.namespaces` as a list and this chart sets a map, so `helm template` prints `destination ... is a table. Ignoring non-table value`. It is harmless.
 
+### NetworkPolicy callers
+
+The policy admits these callers by pod label, always in the release namespace. platform-backend pods must carry these `app.kubernetes.io/name` labels, or the policy blocks them.
+
+| Caller | Pod label `app.kubernetes.io/name` | Namespace | Port |
+|---|---|---|---|
+| management-portal (writes) | `management-portal` | release namespace | 4467 |
+| management-portal (reads) | `management-portal` | release namespace | 4466 |
+| self-enrolment-ui auth app | `radar-self-enrolment-ui-auth` | release namespace | 4466 |
+| platform-backend services | `delegate-api`, `user-service`, `project-service`, `config-service`, `data-sources-service` | release namespace | 4466 |
+
+To change a caller (for example a service in another namespace, or other labels), set `networkpolicy.ingress`. Helm replaces lists, so copy the full default list from `values.yaml` and edit the entry:
+
+```yaml
+networkpolicy:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: user-service
+      ports:
+        - port: 4466
+          protocol: TCP
+    # ... the other rules from values.yaml
+```
+
 ## Maintainers
 
 | Name | Email | Url |
