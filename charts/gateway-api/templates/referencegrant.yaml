@@ -1,16 +1,34 @@
 {{- $root := . -}}
-{{- range .Values.referenceGrants }}
+{{- $ownNamespace := include "common.names.namespace" $root -}}
+{{- $grants := dict -}}
+{{- range .Values.gateway.listeners }}
+  {{- range (.tls).certificateRefs }}
+    {{- if and .namespace (ne .namespace $ownNamespace) }}
+      {{- $key := printf "%s|%s|%s" (.group | default "") (.kind | default "Secret") .name }}
+      {{- $existing := get $grants .namespace | default list }}
+      {{- $existing = append $existing $key }}
+      {{- $_ := set $grants .namespace $existing }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- range $ns, $keys := $grants }}
 ---
-apiVersion: gateway.networking.k8s.io/v1beta1
+apiVersion: gateway.networking.k8s.io/v1
 kind: ReferenceGrant
 metadata:
-  name: {{ printf "%s-%s" (include "common.names.fullname" $root) .namespace | trunc 63 | trimSuffix "-" }}
-  namespace: {{ .namespace }}
+  name: {{ printf "%s-%s" (include "common.names.fullname" $root) $ns | trunc 63 | trimSuffix "-" }}
+  namespace: {{ $ns }}
   labels: {{- include "common.labels.standard" ( dict "customLabels" $root.Values.commonLabels "context" $root ) | nindent 4 }}
 spec:
   from:
     - group: gateway.networking.k8s.io
       kind: Gateway
-      namespace: {{ include "common.names.namespace" $root | quote }}
-  to: {{- include "common.tplvalues.render" ( dict "value" .to "context" $root ) | nindent 4 }}
+      namespace: {{ $ownNamespace | quote }}
+  to:
+    {{- range $keys | uniq }}
+      {{- $parts := splitList "|" . }}
+    - group: {{ index $parts 0 | quote }}
+      kind: {{ index $parts 1 }}
+      name: {{ index $parts 2 }}
+    {{- end }}
 {{- end }}

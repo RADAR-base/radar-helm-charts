@@ -55,7 +55,10 @@ gateway:
     #   metallb.io/address-pool: <POOL_NAME>
     #   metallb.io/loadBalancerIPs: <IP>
   # -- Listeners exposed by the Gateway. Rendered as-is; string values support
-  # Helm templating (tpl), so hostnames can reference other values.
+  # Helm templating (tpl), so hostnames can reference other values. Any
+  # certificateRefs[].namespace that differs from this Gateway's own namespace
+  # automatically gets a ReferenceGrant generated for it (see referencegrant.yaml) —
+  # no separate values need to be defined for that.
   # @default -- HTTP (:80) and HTTPS (:443) listeners for the base, dashboard, nifi, graylog, alertmanager, grafana, prometheus, airflow and minio hostnames, see values.yaml
   listeners:
     - name: http
@@ -252,27 +255,3 @@ gateway:
       allowedRoutes:
         namespaces:
           from: Same
-# -- ReferenceGrants allowing this Gateway to read Secrets (e.g. TLS certs)
-# owned by other namespaces. Required whenever a listener's certificateRefs
-# points at a Secret outside the Gateway's own namespace (see
-# gateway.listeners[].tls.certificateRefs[].namespace above). Each entry's
-# `namespace` is where the grant (and the Secrets it covers) lives; `to` lists
-# the Secrets in that namespace this Gateway is allowed to read.
-# @default -- one grant for graylog's radar-base-tls Secret, one for monitoring's alertmanager/grafana/prometheus Secrets, see values.yaml
-referenceGrants:
-  - namespace: graylog
-    to:
-      - group: ""
-        kind: Secret
-        name: radar-base-tls
-  - namespace: monitoring
-    to:
-      - group: ""
-        kind: Secret
-        name: radar-base-tls-alertmanager
-      - group: ""
-        kind: Secret
-        name: radar-base-tls-grafana
-      - group: ""
-        kind: Secret
-        name: radar-base-tls-prometheus
