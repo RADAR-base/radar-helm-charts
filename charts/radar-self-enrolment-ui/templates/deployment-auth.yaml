@@ -57,6 +57,8 @@ spec:
           - name: PLATFORM_BACKEND_URL
             value: {{ . | quote }}
           {{- end }}
+          - name: ALLOW_ENROLMENT_WITHOUT_STATUS
+            value: {{ ternary "true" "false" (default false .Values.allowEnrolmentWithoutStatus) | quote }}
           - name: ARMT_CLIENT_ID
             value: {{ .Values.auth.armt.clientId | quote }}
           - name: PRMT_CLIENT_ID

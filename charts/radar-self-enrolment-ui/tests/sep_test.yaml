@@ -259,3 +259,32 @@ tests:
             ports:
               - port: 4455
                 protocol: TCP
+  - it: portal and auth get PLATFORM_BACKEND_URL and ALLOW_ENROLMENT_WITHOUT_STATUS false by default
+    templates:
+      - templates/deployment.yaml
+      - templates/deployment-auth.yaml
+    set:
+      platformBackendUrl: http://delegate-api:8080
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PLATFORM_BACKEND_URL
+            value: http://delegate-api:8080
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ALLOW_ENROLMENT_WITHOUT_STATUS
+            value: "false"
+  - it: allowEnrolmentWithoutStatus true reaches portal and auth as the string true
+    templates:
+      - templates/deployment.yaml
+      - templates/deployment-auth.yaml
+    set:
+      allowEnrolmentWithoutStatus: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ALLOW_ENROLMENT_WITHOUT_STATUS
+            value: "true"

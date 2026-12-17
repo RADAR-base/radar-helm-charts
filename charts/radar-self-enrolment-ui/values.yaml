@@ -389,8 +389,10 @@ networkpolicy:
 
 # -- Backend mode of the portal: `direct` (through the auth app, no platform-backend) or `delegate` (needs platformBackendUrl)
 backendMode: direct
-# -- platform-backend URL. Optional in direct mode (project-status check only), required for delegate
+# -- platform-backend URL. Needed to read a project's status: without it the apps cannot see the status and enrolment is closed (unless allowEnrolmentWithoutStatus is true). Required for delegate mode
 platformBackendUrl: ""
+# -- Without platformBackendUrl the apps cannot see a project's status and enrolment is closed. Set to true to keep every study open.
+allowEnrolmentWithoutStatus: false
 
 keto:
   # -- Keto read API used by the auth app (see the radar-keto chart)

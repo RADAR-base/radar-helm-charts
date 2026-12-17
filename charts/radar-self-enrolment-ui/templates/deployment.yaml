@@ -44,6 +44,8 @@ spec:
           - name: PLATFORM_BACKEND_URL
             value: {{ . | quote }}
           {{- end }}
+          - name: ALLOW_ENROLMENT_WITHOUT_STATUS
+            value: {{ ternary "true" "false" (default false .Values.allowEnrolmentWithoutStatus) | quote }}
           - name: BASEPATH
             value: {{ .Values.basePath | quote }}
           # The auth app owns every Ory credential; the portal only calls its internal API
