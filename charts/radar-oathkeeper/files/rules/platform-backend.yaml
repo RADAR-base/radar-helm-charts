@@ -1,9 +1,6 @@
 # Oathkeeper access rules for platform-backend (spec §5.5, §5.8). One file per area: a deployment adds its own rule
 # files beside this one without editing it. Load with `access_rules.matching_strategy: regexp`.
 #
-# Difference from the source file in radar-platform-backend: every path-segment pattern also excludes `;` here (a `;` path parameter
-# cannot slip through a segment, as in mp.yaml and kratos.yaml). That is the only difference; the source needs the same edit.
-#
 # Deny by default: only the routes below are routed, each with its exact methods; everything else (unknown services,
 # health probes, delegate-mode endpoints SEP UI PR #117 expects such as /session, /oauth/*, /sources/.../devices/*)
 # gets Oathkeeper's 404. There is no catch-all: two rules matching one request make Oathkeeper answer 500.

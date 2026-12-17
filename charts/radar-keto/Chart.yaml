@@ -13,8 +13,7 @@ annotations:
   # (checked by .github/bin/check-keto-opl).
   radar-auth-version: "3.1.0-keto-SNAPSHOT"
 maintainers:
-  - email: yatharthranjan89@gmail.com
-    name: Yatharth Ranjan
+  - name: Yatharth Ranjan
     url: https://www.kcl.ac.uk/people/yatharth-ranjan
 dependencies:
 - name: keto

@@ -72,7 +72,7 @@ networkpolicy:
 
 | Name | Email | Url |
 | ---- | ------ | --- |
-| Yatharth Ranjan | <yatharthranjan89@gmail.com> | <https://www.kcl.ac.uk/people/yatharth-ranjan> |
+| Yatharth Ranjan |  | <https://www.kcl.ac.uk/people/yatharth-ranjan> |
 
 ## Source Code
 

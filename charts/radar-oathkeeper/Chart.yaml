@@ -9,8 +9,7 @@ sources:
 version: 0.1.0
 type: application
 maintainers:
-  - email: yatharthranjan89@gmail.com
-    name: Yatharth Ranjan
+  - name: Yatharth Ranjan
     url: https://www.kcl.ac.uk/people/yatharth-ranjan
 dependencies:
 - name: oathkeeper
