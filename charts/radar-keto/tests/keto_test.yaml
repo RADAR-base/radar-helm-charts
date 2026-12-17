@@ -54,6 +54,136 @@ tests:
       - equal: {path: 'spec.ingress[0].from[0].podSelector.matchLabels["app.kubernetes.io/name"]', value: management-portal}
       - lengthEqual: {path: 'spec.ingress[0].from', count: 1}
       - equal: {path: 'spec.ingress[1].ports[0].port', value: 4466}
+  - it: read port admits the platform-backend services and the radar-jersey services
+    template: templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: management-portal
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-self-enrolment-ui-auth
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: delegate-api
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: user-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: project-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: config-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: data-sources-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: app-config
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-appserver
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-appserver-jersey
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-gateway
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-push-endpoint
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-rest-sources-backend
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-upload-connect-backend
+      - lengthEqual: {path: 'spec.ingress[1].ports', count: 1}
   - it: networkpolicy can be switched off
     template: templates/networkpolicy.yaml
     set: {networkpolicy: null}

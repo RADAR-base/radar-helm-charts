@@ -216,7 +216,7 @@ gatewayAPI:
       sectionName: ""
       statusCode: 301
 
-# -- NetworkPolicy for the Oathkeeper pods. Proxy port: the ingress controller only. API port
+# -- NetworkPolicy for the Oathkeeper pods. Proxy port: the ingress controller, delegate-api and the enrolment UI apps. API port
 # (id_token JWKS): the platform-backend services only. Set to `null` to render no policy.
 networkpolicy:
   policyTypes:
@@ -230,6 +230,24 @@ networkpolicy:
       podSelector:
         matchLabels:
           app.kubernetes.io/name: ingress-nginx
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: delegate-api
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-self-enrolment-ui
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: radar-self-enrolment-ui-auth
     ports:
     - port: 4455
       protocol: TCP

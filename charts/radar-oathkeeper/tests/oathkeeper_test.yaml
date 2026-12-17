@@ -130,7 +130,7 @@ tests:
       - equal:
           path: metadata.annotations["nginx.ingress.kubernetes.io/limit-rps"]
           value: "5"
-  - it: network policy admits the ingress controller on the proxy port only
+  - it: network policy keeps proxy port 4455 and API port 4456 as two rules
     template: templates/networkpolicy.yaml
     asserts:
       - equal:
@@ -139,6 +139,45 @@ tests:
       - equal:
           path: spec.ingress[1].ports[0].port
           value: 4456
+  - it: proxy port admits delegate-api and both enrolment UI apps
+    template: templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: ingress-nginx
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: delegate-api
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-self-enrolment-ui
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-self-enrolment-ui-auth
   - it: network policy can be switched off
     template: templates/networkpolicy.yaml
     set:

@@ -80,6 +80,45 @@ tests:
           content:
             name: MANAGEMENTPORTAL_AUTHORIZATION_KETO_WRITEURL
             value: "http://radar-keto-write:4467"
+  - it: network policy admits delegate-api and the platform-backend services
+    template: templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: delegate-api
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: user-service
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: project-service
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: data-sources-service
   - it: network policy admits kratos, oathkeeper and the SEP auth app and egresses to keto
     template: templates/networkpolicy.yaml
     asserts:

@@ -299,7 +299,8 @@ startupProbe:
   # -- Failure threshold for startupProbe
   failureThreshold: 30
 
-# -- Network policy defines who can access this application and who this applications has access to
+# -- Network policy defines who can access this application and who this applications has access to.
+# Egress also admits delegate-api (8080) and the Oathkeeper proxy (4455).
 # @default -- check `values.yaml`
 networkpolicy:
   policyTypes:
@@ -314,6 +315,26 @@ networkpolicy:
         matchLabels:
           app.kubernetes.io/name: ingress-nginx
   egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: delegate-api
+    ports:
+    - port: 8080
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: oathkeeper
+    ports:
+    - port: 4455
+      protocol: TCP
   - to:
     - namespaceSelector:
         matchLabels:
@@ -396,6 +417,7 @@ authApp:
   # -- Optional readinessProbe (raw), e.g. httpGet /api/health on port http
   readinessProbe: {}
   # -- Network policy of the auth app: ingress controller, portal and Hydra (token hook) only.
+  # Egress also admits delegate-api (8080) and the Oathkeeper proxy (4455).
   # The middleware also answers 404 for /api/internal on requests that arrive with the public prefix.
   # @default -- check `values.yaml`
   networkpolicy:
@@ -423,6 +445,26 @@ authApp:
           matchLabels:
             app.kubernetes.io/name: hydra
     egress:
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: delegate-api
+      ports:
+      - port: 8080
+        protocol: TCP
+    - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: oathkeeper
+      ports:
+      - port: 4455
+        protocol: TCP
     - to:
       - namespaceSelector:
           matchLabels:

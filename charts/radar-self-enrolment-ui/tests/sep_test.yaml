@@ -201,3 +201,61 @@ tests:
             podSelector:
               matchLabels:
                 app.kubernetes.io/name: hydra
+  - it: portal network policy egress admits delegate-api 8080 and the oathkeeper proxy 4455
+    template: templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: NAMESPACE
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: delegate-api
+            ports:
+              - port: 8080
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: NAMESPACE
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: oathkeeper
+            ports:
+              - port: 4455
+                protocol: TCP
+  - it: auth network policy egress admits delegate-api 8080 and the oathkeeper proxy 4455
+    template: templates/networkpolicy-auth.yaml
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: NAMESPACE
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: delegate-api
+            ports:
+              - port: 8080
+                protocol: TCP
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: NAMESPACE
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: oathkeeper
+            ports:
+              - port: 4455
+                protocol: TCP
