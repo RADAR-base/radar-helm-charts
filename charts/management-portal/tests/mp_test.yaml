@@ -20,9 +20,53 @@ tests:
           any: true
           content:
             name: MANAGEMENTPORTAL_IDENTITYSERVER_WEBHOOKAPIKEY
+  - it: fails on a 3.0.x image with an external IDP
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.0.0
+      identity_server.internal: false
+      identity_server.webhook_api_key.value: k
+    asserts:
+      - failedTemplate:
+          errorPattern: older than 3.1.0
+  - it: fails on the default (appVersion 3.0.0) image with a Keto backend
+    template: templates/deployment.yaml
+    set:
+      authorization.backend: keto
+    asserts:
+      - failedTemplate:
+          errorPattern: older than 3.1.0
+  - it: passes on a 3.0.x image with the default internal IDP and token backend
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.0.1
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: skips the version check for an image digest
+    template: templates/deployment.yaml
+    set:
+      image.digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      authorization.backend: keto
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: skips the version check for a tag that is not semver
+    template: templates/deployment.yaml
+    set:
+      image.tag: latest
+      authorization.backend: keto
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: accepts a 3.1.0 pre-release tag with the Keto backend
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.1.0-keto-SNAPSHOT
+      authorization.backend: keto
+    asserts:
+      - hasDocuments: {count: 1}
   - it: fails when internal=false and no webhook key
     template: templates/deployment.yaml
     set:
+      image.tag: 3.1.0
       identity_server.internal: false
     asserts:
       - failedTemplate:
@@ -30,6 +74,7 @@ tests:
   - it: webhook key from the shared existing secret
     template: templates/deployment.yaml
     set:
+      image.tag: 3.1.0
       identity_server.internal: false
       identity_server.webhook_api_key.existingSecret: radar-kratos-webhook-key
     asserts:
@@ -61,6 +106,7 @@ tests:
   - it: keto urls and backend are passed when set
     template: templates/deployment.yaml
     set:
+      image.tag: 3.1.0
       authorization.backend: shadow
       authorization.keto.readUrl: http://radar-keto-read:4466
       authorization.keto.writeUrl: http://radar-keto-write:4467

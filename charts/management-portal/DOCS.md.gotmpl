@@ -44,4 +44,5 @@ With an external Kratos (`identity_server.internal: false`) Kratos calls Managem
 Set `identity_server.webhook_api_key.existingSecret: radar-kratos-webhook-key` (key `api-key`, the Secret the radar-kratos chart reads); rendering fails if no key is set.
 `authorization.backend` is `token` (default, unchanged behaviour), `shadow` or `keto`; the last two need `authorization.keto.readUrl` and `writeUrl`
 (see the `radar-keto` chart). The NetworkPolicy admits Kratos, Oathkeeper and the self-enrolment auth app, and allows egress to Keto on 4466 and 4467.
+Both settings need a ManagementPortal image of 3.1.0 or later (it has the Kratos validate webhook and the Keto backends): set `image.tag`. Rendering fails when the image tag, or the chart appVersion if the tag is empty, is older and either setting is used. The check is skipped for image digests and non-semver tags.
 {{- end }}

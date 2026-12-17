@@ -1,3 +1,8 @@
+{{- /* The 3.0.x image has neither the Kratos validate webhook nor the Keto backends. Skipped for digests and non semver tags. */ -}}
+{{- $imageVersion := toString (.Values.image.tag | default .Chart.AppVersion) -}}
+{{- if and (not .Values.image.digest) (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" $imageVersion) (not (semverCompare ">=3.1.0-0" $imageVersion)) (or (not .Values.identity_server.internal) (ne .Values.authorization.backend "token")) }}
+{{- fail (printf "management-portal image %s is older than 3.1.0 and cannot be used with identity_server.internal=false or authorization.backend other than token (no Kratos validate webhook, no Keto backends). Set image.tag to 3.1.0 or later, or keep identity_server.internal=true and authorization.backend=token." $imageVersion) }}
+{{- end }}
 {{ $idpLoginUrl  := .Values.identity_server.login_url | default (printf "%s://%s/kratos-ui" .Values.advertised_protocol .Values.server_name) }}
 {{ $idpServerUrl := .Values.identity_server.server_url | default (printf "%s://%s/kratos"   .Values.advertised_protocol .Values.server_name) }}
 apiVersion: apps/v1
