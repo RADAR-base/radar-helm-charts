@@ -96,8 +96,16 @@ Consult the [documentation](https://artifacthub.io/packages/helm/ory/hydra) of t
 | oauth_clients.delegate-api.grantTypes[0] | string | `"client_credentials"` |  |
 | oauth_clients.delegate-api.scope | string | `"PROJECT.READ"` |  |
 | oauth_clients.delegate-api.audience[0] | string | `"res_ManagementPortal"` |  |
+| oauth_clients.delegate-api.audience[1] | string | `"platform-backend"` |  |
 | oauth_clients.delegate-api.client_secret | string | `""` |  |
 | oauth_clients.delegate-api.tokenEndpointAuthMethod | string | `"client_secret_basic"` |  |
+| oauth_clients.platform_backend.enable | bool | `false` |  |
+| oauth_clients.platform_backend.grantTypes[0] | string | `"client_credentials"` |  |
+| oauth_clients.platform_backend.scope | string | `"SOURCEDATA.CREATE SOURCETYPE.UPDATE SOURCETYPE.DELETE AUTHORITY.UPDATE MEASUREMENT.DELETE PROJECT.READ AUDIT.CREATE USER.DELETE AUTHORITY.DELETE SUBJECT.DELETE MEASUREMENT.UPDATE SOURCEDATA.UPDATE SUBJECT.READ USER.UPDATE SOURCETYPE.CREATE AUTHORITY.READ USER.CREATE SOURCE.CREATE SOURCE.READ SUBJECT.CREATE ROLE.UPDATE ROLE.READ MEASUREMENT.READ PROJECT.UPDATE PROJECT.DELETE ROLE.DELETE SOURCE.DELETE SOURCETYPE.READ ROLE.CREATE SOURCEDATA.DELETE SUBJECT.UPDATE SOURCE.UPDATE PROJECT.CREATE AUDIT.READ MEASUREMENT.CREATE AUDIT.DELETE AUDIT.UPDATE AUTHORITY.CREATE USER.READ SOURCEDATA.READ"` |  |
+| oauth_clients.platform_backend.audience[0] | string | `"res_ManagementPortal"` |  |
+| oauth_clients.platform_backend.audience[1] | string | `"res_restAuthorizer"` |  |
+| oauth_clients.platform_backend.client_secret | string | `""` |  |
+| oauth_clients.platform_backend.tokenEndpointAuthMethod | string | `"client_secret_post"` |  |
 | oauth_clients.pRMT.enable | bool | `false` |  |
 | oauth_clients.pRMT.audience[0] | string | `"res_gateway"` |  |
 | oauth_clients.pRMT.audience[1] | string | `"res_ManagementPortal"` |  |

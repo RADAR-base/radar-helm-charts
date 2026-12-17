@@ -1,6 +1,8 @@
 suite: radar-hydra
 templates:
   - "**/*.yaml"
+set:
+  oauth_clients.ManagementPortalapp.client_secret: test-secret
 tests:
   - it: logs at info without leaking sensitive values
     template: charts/hydra/templates/configmap.yaml
@@ -32,12 +34,49 @@ tests:
       oauth_clients.delegate-api.enable: true
     asserts:
       - failedTemplate:
-          errorMessage: "oauth_clients.delegate-api.client_secret must be set when the delegate-api client is enabled"
-  - it: other clients are not forced to set a client_secret
+          errorMessage: "oauth_clients.delegate-api.client_secret must be set when the delegate-api client is enabled (or set tokenEndpointAuthMethod: none)"
+  - it: other enabled clients render when they set a client_secret
     template: templates/hydra-clients-job.yaml
     set:
       oauth_clients.pRMT.enable: true
+      oauth_clients.pRMT.client_secret: test-secret
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].args[0]
           pattern: 'pRMT'
+  - it: an enabled client without client_secret fails to render and names the client
+    template: templates/hydra-clients-job.yaml
+    set:
+      oauth_clients.ManagementPortalapp.client_secret: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: "oauth_clients.ManagementPortalapp.client_secret must be set when the ManagementPortalapp client is enabled (or set tokenEndpointAuthMethod: none)"
+  - it: a public client (tokenEndpointAuthMethod none) needs no client_secret
+    template: templates/hydra-clients-job.yaml
+    set:
+      oauth_clients.aRMT.enable: true
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'aRMT'
+  - it: platform_backend client is client_credentials with both audiences when enabled
+    template: templates/hydra-clients-job.yaml
+    set:
+      oauth_clients.platform_backend.enable: true
+      oauth_clients.platform_backend.client_secret: test-secret
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '"audience": \["res_ManagementPortal","res_restAuthorizer"\]'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'client_secret_post'
+  - it: delegate-api carries the platform-backend audience
+    template: templates/hydra-clients-job.yaml
+    set:
+      oauth_clients.delegate-api.enable: true
+      oauth_clients.delegate-api.client_secret: test-secret
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '"audience": \["res_ManagementPortal","platform-backend"\]'

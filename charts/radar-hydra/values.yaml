@@ -181,7 +181,8 @@ oauth_clients:
     skip_logout_consent: false
 
   # Machine client for the platform-backend delegate-api (client_credentials) to call ManagementPortal.
-  # Disabled: set enable: true AND a client_secret (an empty secret falls back to the literal "secret").
+  # Disabled: set enable: true AND a client_secret (rendering fails without one).
+  # Clients whose tokens call platform-backend through Oathkeeper need the audience platform-backend.
   delegate-api:
     enable: false
     grantTypes:
@@ -189,8 +190,24 @@ oauth_clients:
     scope: PROJECT.READ
     audience:
       - res_ManagementPortal
+      - platform-backend
     client_secret: ""
     tokenEndpointAuthMethod: client_secret_basic
+
+  # Machine client of platform-backend's user-service, project-service and data-sources-service
+  # (client_credentials). Disabled: set enable: true AND a client_secret.
+  # The services send the secret in the request body, hence client_secret_post.
+  # res_restAuthorizer: data-sources-service forwards this token to the rest-sources backend.
+  platform_backend:
+    enable: false
+    grantTypes:
+      - client_credentials
+    scope: SOURCEDATA.CREATE SOURCETYPE.UPDATE SOURCETYPE.DELETE AUTHORITY.UPDATE MEASUREMENT.DELETE PROJECT.READ AUDIT.CREATE USER.DELETE AUTHORITY.DELETE SUBJECT.DELETE MEASUREMENT.UPDATE SOURCEDATA.UPDATE SUBJECT.READ USER.UPDATE SOURCETYPE.CREATE AUTHORITY.READ USER.CREATE SOURCE.CREATE SOURCE.READ SUBJECT.CREATE ROLE.UPDATE ROLE.READ MEASUREMENT.READ PROJECT.UPDATE PROJECT.DELETE ROLE.DELETE SOURCE.DELETE SOURCETYPE.READ ROLE.CREATE SOURCEDATA.DELETE SUBJECT.UPDATE SOURCE.UPDATE PROJECT.CREATE AUDIT.READ MEASUREMENT.CREATE AUDIT.DELETE AUDIT.UPDATE AUTHORITY.CREATE USER.READ SOURCEDATA.READ
+    audience:
+      - res_ManagementPortal
+      - res_restAuthorizer
+    client_secret: ""
+    tokenEndpointAuthMethod: client_secret_post
 
   pRMT:
     enable: false
