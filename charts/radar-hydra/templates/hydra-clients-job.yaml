@@ -29,6 +29,9 @@ spec:
 
               {{- range $name, $client := .Values.oauth_clients }}
               {{- if (default false $client.enable) }}
+              {{- if and (not $client.client_secret) (ne (default "client_secret_basic" $client.tokenEndpointAuthMethod) "none") }}
+              {{- fail (printf "oauth_clients.%s.client_secret must be set when the %s client is enabled (or set tokenEndpointAuthMethod: none)" $name $name) }}
+              {{- end }}
 
               echo "Processing client: {{ $name }}"
               CLIENT_ID="{{ $name }}"
@@ -38,7 +41,7 @@ spec:
               {
                 "client_id": "{{ $name }}",
                 "client_name": "{{ $name }}",
-                "client_secret": "{{ $client.client_secret | default "secret" }}"
+                "client_secret": "{{ $client.client_secret }}"
                 {{- if $client.grantTypes }}, "grant_types": {{ $client.grantTypes | toJson }}{{- end }}
                 {{- if $client.responseTypes }}, "response_types": {{ $client.responseTypes | toJson }}{{- end }}
                 {{- if kindIs "string" $client.scope }}, "scope": "{{ $client.scope }}"{{ else if $client.scope }}, "scope": "{{ join " " $client.scope }}"{{ end }}

@@ -1,0 +1,4 @@
+# The default ManagementPortalapp client is enabled and needs a client_secret (rendering fails without one).
+oauth_clients:
+  ManagementPortalapp:
+    client_secret: ci-test-secret

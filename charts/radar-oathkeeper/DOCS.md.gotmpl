@@ -1,0 +1,80 @@
+{{ define "ory.oathkeeper" -}}
+## ORY Oathkeeper
+
+This chart deploys [ORY Oathkeeper](https://www.ory.sh/oathkeeper/) (`oryd/oathkeeper:v26.2.0`) via a dependency to this chart. Configuration to the ORY Oathkeeper chart is passed via the `oathkeeper:` key in the values.yaml file; the Oathkeeper config is under `oathkeeper.oathkeeper.config`.
+Consult the [documentation](https://artifacthub.io/packages/helm/ory/oathkeeper) of the Ory Oathkeeper chart for additional information.
+
+[Architecture diagram](docs/architecture.html): ingress, Oathkeeper, services, JWKS and Keto.
+
+### Rules
+
+One file per area is shipped in `files/rules/` and rendered into the ConfigMap `radar-oathkeeper-rules`:
+
+| File | Source | Routes |
+|------|--------|--------|
+| `mp.yaml` | ManagementPortal `src/main/docker/etc/oathkeeper/` | Management Portal, `noop` + `allow` (MP validates tokens itself). MP protects `/management` and swagger itself. |
+| `kratos.yaml` | same | Kratos public: login, logout, recovery, settings, verification, errors, methods, sessions, health, schemas, `.well-known`. Registration and the admin API are not routed. |
+| `platform-backend.yaml` | radar-platform-backend `deploy/oathkeeper/` | platform-backend services, JWT from Hydra. |
+
+Unmatched paths get 404 (deny by default). The files are copied as text: only the upstream hosts are replaced from `upstreams`; the Go template text in them is never templated by Helm. Add your own files with `extraRules` and list them in `oathkeeper.oathkeeper.config.access_rules.repositories`.
+
+> **Hardening.** `platform-backend.yaml` uses `[^/;]+` for every path segment (as `mp.yaml` and `kratos.yaml` do), so `;` path parameters do not match.
+
+### Tokens and JWKS
+
+- Hydra access tokens are verified with Hydra's JWKS (`jwks_urls`), issuer `<protocol>://<server_name>/hydra/` (must equal radar-hydra `urls.self.issuer`), audience `platform-backend`, RS256. A `hydra-jwks-sync` sidecar keeps the last good copy of the JWKS on an `emptyDir`; if Hydra is down, Oathkeeper still validates with that copy. The JWKS URL appears in the config and in the sidecar: keep them equal. The sidecar only checks that the response contains a key (`busybox` has no `jq`).
+- Install radar-hydra before this chart.
+- The `id_token` mutator signs a short token for the services with a private RS256 key. It is read from an existing Secret `radar-oathkeeper-id-token` (key `mutator.id_token.jwks.json`) that this chart never creates:
+
+  ```
+  docker run --rm oryd/oathkeeper:v26.2.0 credentials generate --alg RS256 > jwks.json
+  kubectl create secret generic radar-oathkeeper-id-token --from-file=mutator.id_token.jwks.json=jwks.json
+  ```
+
+  The services fetch the public keys from `http://radar-oathkeeper-api:4456/.well-known/jwks.json`. To rotate: generate a new key, put both keys in the Secret (new first), restart Oathkeeper, wait for the services' JWKS cache to refresh, then remove the old key.
+- The API port 4456 has no Ingress. Admit only the platform-backend services, for example in the platform-backend namespace:
+
+  ```yaml
+  kind: NetworkPolicy
+  spec:
+    podSelector: {matchLabels: {app.kubernetes.io/part-of: platform-backend}}
+    ingress:
+    - from:
+      - podSelector: {matchLabels: {app.kubernetes.io/name: oathkeeper}}
+      - podSelector: {matchLabels: {app.kubernetes.io/name: delegate-api}}
+  ```
+
+  The pod labels used in the chart `networkpolicy` and in this example are assumptions: check them.
+- `serviceClients` (client ids that may call platform-backend as a service) is read by the platform-backend user-service (`USER_SERVICE_SERVICE_CLIENTS`). It is not configured here.
+
+### Exposure
+
+`oathkeeper.ingress.proxy` (nginx) and `gatewayAPI.proxy` (HTTPRoute) are off by default. When on, the anonymous `GET /api/v2/delegate/projects/<name>/status` path gets its own Ingress with `limit-rps` (`statusRateLimit.rps`). With Gateway API the rate limit has to be set with your implementation's own policy.
+
+### NetworkPolicy callers
+
+Callers are matched by pod label in the release namespace. platform-backend pods must carry these `app.kubernetes.io/name` labels, or the policy blocks them (and their JWKS fetch on 4456).
+
+| Caller | Pod label `app.kubernetes.io/name` | Namespace | Port |
+|---|---|---|---|
+| ingress controller (proxy) | `ingress-nginx` | release namespace | 4455 |
+| platform-backend services (id_token JWKS) | `delegate-api`, `user-service`, `project-service`, `config-service`, `data-sources-service` | release namespace | 4456 |
+
+If the ingress controller runs in another namespace (the usual ingress-nginx install does), override the rule. Helm replaces lists, so copy the full default `networkpolicy.ingress` from `values.yaml` and change the first entry:
+
+```yaml
+networkpolicy:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - port: 4455
+          protocol: TCP
+    # ... the 4456 rule for platform-backend from values.yaml
+```
+{{- end }}

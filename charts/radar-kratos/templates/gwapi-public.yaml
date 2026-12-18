@@ -34,17 +34,23 @@ spec:
     {{- end }}
   {{- end }}
   rules:
+    {{- /* One rule per allowed prefix: the rewrite replaces the matched prefix, so each
+    prefix needs its own filter. Registration and the admin API are not listed. */}}
+    {{- range $gw.allowedPrefixes }}
     - matches:
         - path:
-            type: {{ $gw.pathType | default "PathPrefix" }}
-            value: {{ $gw.path | quote }}
-      {{- with $gw.filters }}
+            type: PathPrefix
+            value: {{ printf "%s/%s" $gw.path . | quote }}
       filters:
-        {{- tpl (toYaml .) $ | nindent 8 }}
-      {{- end }}
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: {{ printf "/%s" . | quote }}
       backendRefs:
-        - name: {{ .Release.Name }}-public
+        - name: {{ $.Release.Name }}-public
           port: {{ $gw.port }}
+    {{- end }}
 {{- if $gw.httpsRedirect.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1

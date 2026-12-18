@@ -1,0 +1,191 @@
+suite: radar-keto
+templates:
+  - templates/opl-configmap.yaml
+  - templates/networkpolicy.yaml
+  - charts/keto/templates/configmap.yaml
+  - charts/keto/templates/deployment.yaml
+  - charts/keto/templates/ingress-read.yaml
+  - charts/keto/templates/ingress-write.yaml
+  - charts/keto/templates/service-read.yaml
+tests:
+  - it: ships every namespace of the OPL (bad OPL gives zero namespaces, so list them all)
+    template: templates/opl-configmap.yaml
+    asserts:
+      - matchRegex: {path: 'data["radar.opl.ts"]', pattern: 'class User implements Namespace'}
+      - matchRegex: {path: 'data["radar.opl.ts"]', pattern: 'class Platform implements Namespace'}
+      - matchRegex: {path: 'data["radar.opl.ts"]', pattern: 'class Organization implements Namespace'}
+      - matchRegex: {path: 'data["radar.opl.ts"]', pattern: 'class Project implements Namespace'}
+      - matchRegex: {path: 'data["radar.opl.ts"]', pattern: 'class Subject implements Namespace'}
+      - matchRegex: {path: 'data["radar.opl.ts"]', pattern: 'class Source implements Namespace'}
+  - it: keto config points at the OPL file, depth 10, no DSN in the ConfigMap
+    template: charts/keto/templates/configmap.yaml
+    asserts:
+      - matchRegex: {path: 'data["keto.yaml"]', pattern: 'location: file:///etc/keto-opl/radar.opl.ts'}
+      - matchRegex: {path: 'data["keto.yaml"]', pattern: 'max_read_depth: 10'}
+      - matchRegex: {path: 'data["keto.yaml"]', pattern: 'leak_sensitive_values: false'}
+      - notMatchRegex: {path: 'data["keto.yaml"]', pattern: 'dsn'}
+  - it: mounts the OPL ConfigMap and takes the DSN from the CNPG secret
+    template: charts/keto/templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: opl, configMap: {name: radar-keto-opl}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DSN
+            valueFrom: {secretKeyRef: {name: radar-cloudnative-postgresql-keto, key: uri}}
+  - it: services are radar-keto-read / -write on 4466 / 4467
+    template: charts/keto/templates/service-read.yaml
+    documentIndex: 0
+    asserts:
+      - equal: {path: metadata.name, value: radar-keto-read}
+      - equal: {path: 'spec.ports[0].port', value: 4466}
+  - it: never renders an Ingress
+    templates:
+      - charts/keto/templates/ingress-read.yaml
+      - charts/keto/templates/ingress-write.yaml
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: write port is open to management-portal only
+    template: templates/networkpolicy.yaml
+    asserts:
+      - equal: {path: 'spec.ingress[0].ports[0].port', value: 4467}
+      - equal: {path: 'spec.ingress[0].from[0].podSelector.matchLabels["app.kubernetes.io/name"]', value: management-portal}
+      - lengthEqual: {path: 'spec.ingress[0].from', count: 1}
+      - equal: {path: 'spec.ingress[1].ports[0].port', value: 4466}
+  - it: read port admits the platform-backend services and the radar-jersey services
+    template: templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: management-portal
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-self-enrolment-ui-auth
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: delegate-api
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: user-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: project-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: config-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: data-sources-service
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: app-config
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-appserver
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-appserver-jersey
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-gateway
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-push-endpoint
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-rest-sources-backend
+      - contains:
+          path: spec.ingress[1].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-upload-connect-backend
+      - lengthEqual: {path: 'spec.ingress[1].ports', count: 1}
+  - it: networkpolicy can be switched off
+    template: templates/networkpolicy.yaml
+    set: {networkpolicy: null}
+    asserts:
+      - hasDocuments: {count: 0}

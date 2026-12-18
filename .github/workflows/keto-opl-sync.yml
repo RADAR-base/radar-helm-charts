@@ -1,0 +1,47 @@
+name: Keto OPL sync
+
+# charts/radar-keto/files/radar.opl.ts must equal keto/radar.opl.ts in the radar-auth jar
+# named by the radar-auth-version annotation in charts/radar-keto/Chart.yaml.
+on:
+  pull_request:
+    paths:
+      - charts/radar-keto/**
+      - .github/bin/check-keto-opl
+      - .github/workflows/keto-opl-sync.yml
+  push:
+    branches: [main]
+    paths:
+      - charts/radar-keto/**
+      - .github/bin/check-keto-opl
+      - .github/workflows/keto-opl-sync.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare OPL with radar-auth
+        run: |
+          version="$(sed -n 's/^ *radar-auth-version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' charts/radar-keto/Chart.yaml | head -n1)"
+          case "$version" in
+            *-SNAPSHOT)
+              # radar-auth with keto/radar.opl.ts is not released yet, so there is no jar to compare with.
+              # On main that is an error (a release must not ship an unchecked OPL); elsewhere it is a loud warning.
+              if [ "$GITHUB_EVENT_NAME" = push ]; then
+                msg="radar-auth $version is unreleased (SNAPSHOT): radar.opl.ts cannot be checked on main. Release radar-auth and set radar-auth-version to the release."
+                echo "::error title=Keto OPL not checked::$msg"
+                echo "FAILED: $msg" >> "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
+              msg="NOT CHECKED: radar-auth $version is unreleased (SNAPSHOT), so radar.opl.ts was not compared. Release radar-auth and set radar-auth-version to the release."
+              echo "::warning title=Keto OPL not checked::$msg"
+              echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              .github/bin/check-keto-opl
+              ;;
+          esac

@@ -1,0 +1,212 @@
+# Oathkeeper access rules for platform-backend (spec §5.5, §5.8). One file per area: a deployment adds its own rule
+# files beside this one without editing it. Load with `access_rules.matching_strategy: regexp`.
+#
+# Deny by default: only the routes below are routed, each with its exact methods; everything else (unknown services,
+# health probes, delegate-mode endpoints SEP UI PR #117 expects such as /session, /oauth/*, /sources/.../devices/*)
+# gets Oathkeeper's 404. There is no catch-all: two rules matching one request make Oathkeeper answer 500.
+#
+# Every routed request except the enrolment status needs a Hydra access token (`jwt` authenticator; JWKS, issuer and
+# audience in the deployment's oathkeeper.yml) and reaches the service with an Oathkeeper `id_token` instead:
+#   - aud: the service (delegate-api, user-service, project-service, ...), which pins it;
+#   - sub: the token's subject; user_name: only when the token has one (the MP login);
+#   - client_id: only for client-credentials tokens (client_id == sub). Hydra puts client_id in user tokens too, and
+#     the services treat client_id == sub without user_name as a service (R22).
+# The id_token mutator signs with RS256 (global config `mutators.id_token.config.jwks_url`, a private JWKS file).
+# Oathkeeper v26.2.0 reads that file at start only: to rotate, add the new key to the file (old key kept for one
+# id_token ttl), restart Oathkeeper, then drop the old key and restart again. Services fetch the new kid on first use.
+#
+# No Keto `remote_json` authorizer here: the services check Keto themselves on every project-scoped route. A gateway
+# check could not replace theirs: delegate-api also takes numeric MP project ids, which Keto does not hold; the permit
+# differs by method and endpoint within one path; and service clients have no Keto tuples.
+#
+# Upstreams are the in-cluster service names; deployments that name them differently template these URLs.
+
+# SEP UI's enrolment status (spec §8.3): anonymous, GET only. The path segment is the MP project name.
+- id: platform-backend:delegate-api:project-status
+  match:
+    methods: [GET]
+    url: <https?>://<[^/;]+>/api/v2/delegate/projects/<[^/;]+>/status
+  upstream:
+    url: http://delegate-api:8080
+  authenticators:
+    - handler: noop
+  authorizer:
+    handler: allow
+  mutators:
+    - handler: noop
+
+- id: platform-backend:delegate-api:read
+  match:
+    methods: [GET]
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(users(/[^/;]+)?|participants(/[^/;]+)?|projects(/[^/;]+(/participants(/[^/;]+)?|/groups)?)?|sources(/projects/[^/;]+/participants/[^/;]+)?|config/projects/[^/;]+(/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?)>
+  upstream:
+    url: http://delegate-api:8080
+  authenticators: &jwt
+    - handler: jwt
+  authorizer: &allow
+    handler: allow
+  mutators: &delegate-api
+    - handler: id_token
+      config:
+        claims: '{"aud":"delegate-api"{{ if .Extra.user_name }},"user_name":{{ .Extra.user_name | toJson }}{{ end }}{{ if and .Extra.client_id (eq .Extra.client_id .Subject) }},"client_id":{{ .Extra.client_id | toJson }}{{ end }}}'
+    # delegate-api calls user-service through this proxy with the caller's own token (spec §5.8).
+    - handler: header
+      config:
+        headers:
+          X-Forwarded-Access-Token: '{{ .MatchContext.Header.Get "Authorization" }}'
+
+- id: platform-backend:delegate-api:create
+  match:
+    methods: [POST]
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(users|participants|projects/[^/;]+/groups|config/projects/[^/;]+/questionnaires)>
+  upstream:
+    url: http://delegate-api:8080
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *delegate-api
+
+- id: platform-backend:delegate-api:update
+  match:
+    methods: [PUT]
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(users/[^/;]+|participants/[^/;]+|config/projects/[^/;]+(/protocol|/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?)>
+  upstream:
+    url: http://delegate-api:8080
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *delegate-api
+
+- id: platform-backend:delegate-api:delete
+  match:
+    methods: [DELETE]
+    url: <https?>://<[^/;]+>/api/v2/delegate/<(projects/[^/;]+/groups/[^/;]+|config/projects/[^/;]+/questionnaires/[^/;]+)>
+  upstream:
+    url: http://delegate-api:8080
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *delegate-api
+
+# user-service (spec §8.1): its health probe is not routed (no rule overlaps another).
+- id: platform-backend:user-service:read
+  match:
+    methods: [GET]
+    url: <https?>://<[^/;]+>/user-service/project/<[^/;]+>/<(users|user/[^/;]+|user/email/[^/;]+|participants|participants/[^/;]+)>
+  upstream:
+    url: http://user-service:8081
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: &user-service
+    - handler: id_token
+      config:
+        claims: '{"aud":"user-service"{{ if .Extra.user_name }},"user_name":{{ .Extra.user_name | toJson }}{{ end }}{{ if and .Extra.client_id (eq .Extra.client_id .Subject) }},"client_id":{{ .Extra.client_id | toJson }}{{ end }}}'
+
+- id: platform-backend:user-service:create
+  match:
+    methods: [POST]
+    url: <https?>://<[^/;]+>/user-service/<(project/[^/;]+/users|project/[^/;]+/participants|recovery)>
+  upstream:
+    url: http://user-service:8081
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *user-service
+
+- id: platform-backend:user-service:update
+  match:
+    methods: [PUT]
+    url: <https?>://<[^/;]+>/user-service/project/<[^/;]+>/<(user/[^/;]+|participants/[^/;]+)>
+  upstream:
+    url: http://user-service:8081
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *user-service
+
+# project-, config- and data-sources-service (R75): only for delegate-api, which calls them with its own
+# client-credentials token after its Keto check; the services refuse every other caller (403) and any request
+# without this id_token (401). Only the routes delegate-api uses are routed; health probes are not.
+- id: platform-backend:project-service:read
+  match:
+    methods: [GET]
+    url: <https?>://<[^/;]+>/project-service/<projects(/[^/;]+(/participants(/[^/;]+)?|/groups)?)?>
+  upstream:
+    url: http://project-service:8082
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: &project-service
+    - handler: id_token
+      config:
+        claims: '{"aud":"project-service"{{ if .Extra.user_name }},"user_name":{{ .Extra.user_name | toJson }}{{ end }}{{ if and .Extra.client_id (eq .Extra.client_id .Subject) }},"client_id":{{ .Extra.client_id | toJson }}{{ end }}}'
+
+- id: platform-backend:project-service:create
+  match:
+    methods: [POST]
+    url: <https?>://<[^/;]+>/project-service/projects/<[^/;]+>/groups
+  upstream:
+    url: http://project-service:8082
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *project-service
+
+- id: platform-backend:project-service:delete
+  match:
+    methods: [DELETE]
+    url: <https?>://<[^/;]+>/project-service/projects/<[^/;]+>/groups/<[^/;]+>
+  upstream:
+    url: http://project-service:8082
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *project-service
+
+- id: platform-backend:config-service:read
+  match:
+    methods: [GET]
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+(/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?>
+  upstream:
+    url: http://config-service:8083
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: &config-service
+    - handler: id_token
+      config:
+        claims: '{"aud":"config-service"{{ if .Extra.user_name }},"user_name":{{ .Extra.user_name | toJson }}{{ end }}{{ if and .Extra.client_id (eq .Extra.client_id .Subject) }},"client_id":{{ .Extra.client_id | toJson }}{{ end }}}'
+
+- id: platform-backend:config-service:create
+  match:
+    methods: [POST]
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+>/questionnaires
+  upstream:
+    url: http://config-service:8083
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *config-service
+
+- id: platform-backend:config-service:update
+  match:
+    methods: [PUT]
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+(/protocol|/sources/protocol|/sources/enrolment|/enrolment/landing|/enrolment/protocol|/questionnaires(/[^/;]+)?)?>
+  upstream:
+    url: http://config-service:8083
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *config-service
+
+- id: platform-backend:config-service:delete
+  match:
+    methods: [DELETE]
+    url: <https?>://<[^/;]+>/config-service/projects/<[^/;]+>/questionnaires/<[^/;]+>
+  upstream:
+    url: http://config-service:8083
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *config-service
+
+- id: platform-backend:data-sources-service:read
+  match:
+    methods: [GET]
+    url: <https?>://<[^/;]+>/data-sources-service/<(sources|projects/[^/;]+/participants/[^/;]+/sources)>
+  upstream:
+    url: http://data-sources-service:8084
+  authenticators: *jwt
+  authorizer: *allow
+  mutators:
+    - handler: id_token
+      config:
+        claims: '{"aud":"data-sources-service"{{ if .Extra.user_name }},"user_name":{{ .Extra.user_name | toJson }}{{ end }}{{ if and .Extra.client_id (eq .Extra.client_id .Subject) }},"client_id":{{ .Extra.client_id | toJson }}{{ end }}}'

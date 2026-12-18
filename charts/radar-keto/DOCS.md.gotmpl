@@ -1,0 +1,60 @@
+{{ define "ory.keto" -}}
+## ORY Keto
+
+This chart deploys [ORY Keto](https://www.ory.sh/keto/) (`oryd/keto:v26.2.0`) via a dependency to this chart. Configuration to the ORY Keto chart is passed via the `keto:` key in the values.yaml file; the Keto config itself is under `keto.keto.config`.
+Consult the [documentation](https://artifacthub.io/packages/helm/ory/keto) of the Ory Keto chart for additional information.
+See the [architecture diagram](../radar-oathkeeper/docs/architecture.html) for who calls Keto.
+
+### Permission model
+
+The Ory Permission Language file is `files/radar.opl.ts`. It is rendered into the ConfigMap `radar-keto-opl` and mounted at `/etc/keto-opl`. It declares the namespaces `User`, `Platform`, `Organization`, `Project`, `Subject` and `Source`. There is no `Organization#platform` relation.
+The file is a copy of `keto/radar.opl.ts` from the `radar-auth` artifact named in the `radar-auth-version` annotation of `Chart.yaml`. `.github/bin/check-keto-opl` compares the two.
+
+Keto reads the OPL file at start-up only. After changing it, restart the Keto pods (`kubectl rollout restart deployment radar-keto`); the pod does not roll on its own.
+
+### Prerequisites
+
+- **Database.** Keto needs its own PostgreSQL database. Create it and a Secret `radar-cloudnative-postgresql-keto` with the key `uri` (a DSN, `postgres://user:password@host:5432/keto`). `radar-cloudnative-postgresql` does not create a keto role or database; add them yourself.
+- **Hooks.** Migrations run as a pre-install and pre-upgrade Job (`automigration`), so the Secret must exist before `helm install`.
+
+### Exposure
+
+The read API (4466) and the write API (4467) have no Ingress. Write is reachable from `management-portal` only, read from `management-portal`, `radar-self-enrolment-ui-auth` and the platform-backend services (NetworkPolicy `networkpolicy`). The platform-backend pod labels in that policy are assumptions: check them against your deployment, or the policy blocks those services. Set `networkpolicy: null` to render no policy.
+
+### Limits
+
+`limit.max_read_depth` is 10. Keto also limits the width of an expansion to 100 subjects: an object with more than 100 direct subjects in one relation is not fully visible to checks.
+
+### Known noise
+
+The vendored chart defines `keto.config.namespaces` as a list and this chart sets a map, so `helm template` prints `destination ... is a table. Ignoring non-table value`. It is harmless.
+
+### NetworkPolicy callers
+
+The policy admits these callers by pod label, always in the release namespace. platform-backend pods must carry these `app.kubernetes.io/name` labels, or the policy blocks them.
+
+| Caller | Pod label `app.kubernetes.io/name` | Namespace | Port |
+|---|---|---|---|
+| management-portal (writes) | `management-portal` | release namespace | 4467 |
+| management-portal (reads) | `management-portal` | release namespace | 4466 |
+| self-enrolment-ui auth app | `radar-self-enrolment-ui-auth` | release namespace | 4466 |
+| platform-backend services | `delegate-api`, `user-service`, `project-service`, `config-service`, `data-sources-service` | release namespace | 4466 |
+
+To change a caller (for example a service in another namespace, or other labels), set `networkpolicy.ingress`. Helm replaces lists, so copy the full default list from `values.yaml` and edit the entry:
+
+```yaml
+networkpolicy:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: user-service
+      ports:
+        - port: 4466
+          protocol: TCP
+    # ... the other rules from values.yaml
+```
+{{- end }}

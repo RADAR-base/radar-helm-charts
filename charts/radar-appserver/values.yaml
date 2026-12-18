@@ -219,6 +219,16 @@ networkpolicy:
           app.kubernetes.io/name: ingress-nginx
   egress:
   - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: '{{ .Release.Namespace }}'
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: keto
+    ports:
+    - port: 4466
+      protocol: TCP
+  - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:

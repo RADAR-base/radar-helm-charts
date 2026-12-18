@@ -1,0 +1,21 @@
+apiVersion: v2
+appVersion: "v26.2.0"
+description: An Ory Keto Helm chart for RADAR-base. Ory Keto is the relationship-based authorization service behind RADAR-base's permission checks.
+name: radar-keto
+home: https://radar-base.org
+icon: http://radar-base.org/wp-content/uploads/2022/09/Logo_RADAR-Base-RGB.png
+sources:
+- https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/radar-keto
+version: 0.1.0
+type: application
+annotations:
+  # radar-auth release whose bundled keto/radar.opl.ts must equal files/radar.opl.ts
+  # (checked by .github/bin/check-keto-opl).
+  radar-auth-version: "3.1.0-keto-SNAPSHOT"
+maintainers:
+  - name: Yatharth Ranjan
+    url: https://www.kcl.ac.uk/people/yatharth-ranjan
+dependencies:
+- name: keto
+  version: 0.65.0
+  repository: file://../../external/keto
