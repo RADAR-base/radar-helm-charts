@@ -15,8 +15,9 @@
 # Oathkeeper v26.2.0 reads that file at start only: to rotate, add the new key to the file (old key kept for one
 # id_token ttl), restart Oathkeeper, then drop the old key and restart again. Services fetch the new kid on first use.
 #
-# No Keto `remote_json` authorizer here: a single Keto check on `Project:{name}` denies SYS_ADMINs, whose permits
-# are on `Platform:radar` (R31). The services check Keto themselves on every project-scoped route, Platform first.
+# No Keto `remote_json` authorizer here: the services check Keto themselves on every project-scoped route. A gateway
+# check could not replace theirs: delegate-api also takes numeric MP project ids, which Keto does not hold; the permit
+# differs by method and endpoint within one path; and service clients have no Keto tuples.
 #
 # Upstreams are the in-cluster service names; deployments that name them differently template these URLs.
 
