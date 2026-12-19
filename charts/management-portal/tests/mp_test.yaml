@@ -1,0 +1,212 @@
+suite: management-portal
+templates:
+  - "**/*.yaml"
+tests:
+  - it: defaults keep token backend and emit no webhook key or keto urls
+    template: templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGEMENTPORTAL_AUTHORIZATION_BACKEND
+            value: "token"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: MANAGEMENTPORTAL_AUTHORIZATION_KETO_READURL
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: MANAGEMENTPORTAL_IDENTITYSERVER_WEBHOOKAPIKEY
+  - it: fails on a 3.0.x image with an external IDP
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.0.0
+      identity_server.internal: false
+      identity_server.webhook_api_key.value: k
+    asserts:
+      - failedTemplate:
+          errorPattern: older than 3.1.0
+  - it: fails on the default (appVersion 3.0.0) image with a Keto backend
+    template: templates/deployment.yaml
+    set:
+      authorization.backend: keto
+    asserts:
+      - failedTemplate:
+          errorPattern: older than 3.1.0
+  - it: passes on a 3.0.x image with the default internal IDP and token backend
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.0.1
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: skips the version check for an image digest
+    template: templates/deployment.yaml
+    set:
+      image.digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      authorization.backend: keto
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: skips the version check for a tag that is not semver
+    template: templates/deployment.yaml
+    set:
+      image.tag: latest
+      authorization.backend: keto
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: accepts a 3.1.0 pre-release tag with the Keto backend
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.1.0-keto-SNAPSHOT
+      authorization.backend: keto
+    asserts:
+      - hasDocuments: {count: 1}
+  - it: fails when internal=false and no webhook key
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.1.0
+      identity_server.internal: false
+    asserts:
+      - failedTemplate:
+          errorPattern: webhook_api_key
+  - it: webhook key from the shared existing secret
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.1.0
+      identity_server.internal: false
+      identity_server.webhook_api_key.existingSecret: radar-kratos-webhook-key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGEMENTPORTAL_IDENTITYSERVER_WEBHOOKAPIKEY
+            valueFrom:
+              secretKeyRef:
+                name: radar-kratos-webhook-key
+                key: api-key
+  - it: webhook key value goes into the chart secret
+    set:
+      identity_server.webhook_api_key.value: 0123456789abcdef0123456789abcdef
+    asserts:
+      - equal:
+          path: data.api-key
+          value: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+        template: templates/secrets.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGEMENTPORTAL_IDENTITYSERVER_WEBHOOKAPIKEY
+            valueFrom:
+              secretKeyRef:
+                name: RELEASE-NAME-management-portal
+                key: api-key
+        template: templates/deployment.yaml
+  - it: keto urls and backend are passed when set
+    template: templates/deployment.yaml
+    set:
+      image.tag: 3.1.0
+      authorization.backend: shadow
+      authorization.keto.readUrl: http://radar-keto-read:4466
+      authorization.keto.writeUrl: http://radar-keto-write:4467
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGEMENTPORTAL_AUTHORIZATION_BACKEND
+            value: "shadow"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGEMENTPORTAL_AUTHORIZATION_KETO_READURL
+            value: "http://radar-keto-read:4466"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MANAGEMENTPORTAL_AUTHORIZATION_KETO_WRITEURL
+            value: "http://radar-keto-write:4467"
+  - it: network policy admits delegate-api and the platform-backend services
+    template: templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: delegate-api
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: user-service
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: project-service
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: data-sources-service
+  - it: network policy admits kratos, oathkeeper and the SEP auth app and egresses to keto
+    template: templates/networkpolicy.yaml
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: kratos
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: oathkeeper
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: NAMESPACE
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: radar-self-enrolment-ui-auth
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: NAMESPACE
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: keto
+            ports:
+              - port: 4466
+                protocol: TCP
+              - port: 4467
+                protocol: TCP

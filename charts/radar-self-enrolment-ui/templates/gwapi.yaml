@@ -42,6 +42,16 @@ spec:
       backendRefs:
         - name: {{ $fullName }}
           port: {{ $svcPort }}
+    {{- /* Auth app: most specific match wins in Gateway API; no filters, the prefix is kept. */}}
+    - matches:
+        {{- range .Values.gatewayAPI.authPaths }}
+        - path:
+            type: PathPrefix
+            value: {{ tpl . $ | quote }}
+        {{- end }}
+      backendRefs:
+        - name: {{ include "radar-self-enrolment-ui.auth.fullname" . }}
+          port: {{ .Values.authApp.service.port }}
 {{- if .Values.gatewayAPI.httpsRedirect.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -73,6 +83,11 @@ spec:
         - path:
             type: {{ .Values.gatewayAPI.pathType | default "PathPrefix" }}
             value: {{ .Values.gatewayAPI.path | quote }}
+        {{- range .Values.gatewayAPI.authPaths }}
+        - path:
+            type: PathPrefix
+            value: {{ tpl . $ | quote }}
+        {{- end }}
       filters:
         - type: RequestRedirect
           requestRedirect:

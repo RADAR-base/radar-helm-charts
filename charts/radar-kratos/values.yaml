@@ -8,8 +8,9 @@ kratos:
   advertised_protocol: https
 
   ingress:
+    # -- The Kratos admin API has NO authentication. Never expose it: keep this disabled.
     admin:
-      enabled: true
+      enabled: false
       className: "nginx"
       annotations:
         cert-manager.io/cluster-issuer: letsencrypt-prod
@@ -32,7 +33,9 @@ kratos:
       hosts:
         - host: '{{ .Values.server_name }}'
           paths:
-            - path: "/kratos/?(.*)"
+            # Allow-list: public registration is not routed (SEP UI calls it on the in-cluster URL).
+            # Keep in sync with gatewayAPI.public.allowedPrefixes and the Oathkeeper kratos.yaml rule.
+            - path: "/kratos/((?:sessions|health|schemas|\\.well-known|self-service/(?:login|logout|recovery|settings|verification|errors|methods))(?:/.*)?)"
               pathType: ImplementationSpecific
       tls:
         - secretName: kratos-public-tls
@@ -168,6 +171,12 @@ kratos:
         # Defines how long a session is active. Once that lifespan has been reached, the user needs to sign in again.
         lifespan: 24h
 
+        whoami:
+          # `highest_available` is Kratos' own default: an identity that has set up an authenticator app (TOTP)
+          # must pass it before /sessions/whoami answers. Set `aal1` to let a password-only sign-in be read
+          # while the second factor is asked for separately (apps that send `acr_values=aal2` do this, see the docs).
+          required_aal: highest_available
+
         cookie:
           ## -- If false, cookie is removed when the browser is closed --##
           persistent: false
@@ -221,7 +230,8 @@ kratos:
               - Accept
             allow_credentials: true
         admin:
-          base_url: '{{ .Values.advertised_protocol }}://{{ .Values.server_name }}/admin/kratos/'
+          # In-cluster admin service. The admin API is never published.
+          base_url: http://radar-kratos-admin
 
       selfservice:
         default_browser_return_url: '{{ .Values.advertised_protocol }}://{{ .Values.server_name }}/managementportal'
@@ -238,6 +248,9 @@ kratos:
               min_password_length: 12
               identifier_similarity_check_enabled: true
             enabled: true
+          # Lets a participant change their own traits (spec 8.4).
+          profile:
+            enabled: false
           totp:
             config:
               issuer: Radar
@@ -282,7 +295,13 @@ kratos:
                 - hook: web_hook
                   config:
                     method: POST
-                    url: '{{ .Values.advertised_protocol }}://{{ .Values.server_name }}/managementportal/api/webhook/kratos/subjects/activate'
+                    url: http://management-portal:8080/managementportal/api/webhook/kratos/subjects/activate
+                    # The shared key is injected from a Secret (deployment.extraEnv, ..._HOOKS_0_CONFIG_AUTH_CONFIG_VALUE).
+                    auth:
+                      type: api_key
+                      config:
+                        name: Authorization
+                        in: header
                     body: base64://ZnVuY3Rpb24oY3R4KSB7CiAgICBpZGVudGl0eTogaWYgc3RkLm9iamVjdEhhcyhjdHgsICJpZGVudGl0eSIpIHRoZW4gY3R4LmlkZW50aXR5IGVsc2UgbnVsbCwKICAgIHBheWxvYWQ6IGlmIHN0ZC5vYmplY3RIYXMoY3R4LCAiZmxvdyIpICYmIHN0ZC5vYmplY3RIYXMoY3R4LmZsb3csICJ0cmFuc2llbnRfcGF5bG9hZCIpIHRoZW4gY3R4LmZsb3cudHJhbnNpZW50X3BheWxvYWQgZWxzZSBudWxsLAogICAgY29va2llczogY3R4LnJlcXVlc3RfY29va2llcwp9Cg==
                     response:
                       ignore: true
@@ -299,13 +318,32 @@ kratos:
             after:
               password:
                 hooks:
+                  # 0 runs before the identity is stored and aborts sign-up when MP refuses; 1 creates the subject.
+                  # The shared key of each hook comes from a Secret: see deployment.extraEnv.
                   - hook: web_hook
                     config:
                       method: POST
-                      url: '{{ .Values.advertised_protocol }}://{{ .Values.server_name }}/managementportal/api/webhook/kratos/subjects'
+                      url: http://management-portal:8080/managementportal/api/webhook/kratos/subjects/validate
                       body: base64://ZnVuY3Rpb24oY3R4KSB7CiAgICBpZGVudGl0eTogaWYgc3RkLm9iamVjdEhhcyhjdHgsICJpZGVudGl0eSIpIHRoZW4gY3R4LmlkZW50aXR5IGVsc2UgbnVsbCwKICAgIHBheWxvYWQ6IGlmIHN0ZC5vYmplY3RIYXMoY3R4LCAiZmxvdyIpICYmIHN0ZC5vYmplY3RIYXMoY3R4LmZsb3csICJ0cmFuc2llbnRfcGF5bG9hZCIpIHRoZW4gY3R4LmZsb3cudHJhbnNpZW50X3BheWxvYWQgZWxzZSBudWxsLAogICAgY29va2llczogY3R4LnJlcXVlc3RfY29va2llcwp9Cg==
                       response:
-                        ignore: true
+                        parse: true
+                      auth:
+                        type: api_key
+                        config:
+                          name: Authorization
+                          in: header
+                  - hook: web_hook
+                    config:
+                      method: POST
+                      url: http://management-portal:8080/managementportal/api/webhook/kratos/subjects
+                      body: base64://ZnVuY3Rpb24oY3R4KSB7CiAgICBpZGVudGl0eTogaWYgc3RkLm9iamVjdEhhcyhjdHgsICJpZGVudGl0eSIpIHRoZW4gY3R4LmlkZW50aXR5IGVsc2UgbnVsbCwKICAgIHBheWxvYWQ6IGlmIHN0ZC5vYmplY3RIYXMoY3R4LCAiZmxvdyIpICYmIHN0ZC5vYmplY3RIYXMoY3R4LmZsb3csICJ0cmFuc2llbnRfcGF5bG9hZCIpIHRoZW4gY3R4LmZsb3cudHJhbnNpZW50X3BheWxvYWQgZWxzZSBudWxsLAogICAgY29va2llczogY3R4LnJlcXVlc3RfY29va2llcwp9Cg==
+                      response:
+                        ignore: false
+                      auth:
+                        type: api_key
+                        config:
+                          name: Authorization
+                          in: header
                   - hook: session
               oidc:
                 hooks:
@@ -322,16 +360,33 @@ kratos:
             url: file:///etc/config/identity.schema.admin.json
 
       log:
-        level: debug
+        level: info
         format: text
-        leak_sensitive_values: true
+        leak_sensitive_values: false
 
       oauth2_provider:
         url: http://radar-hydra-admin
 
   # Register cloudnativepg secret to be used by Kratos.
   deployment:
+    # The webhook key is the Secret `radar-kratos-webhook-key`, key `api-key` (at least 32 characters). The
+    # management-portal chart reads the same Secret. If it is missing, the pod does not start.
     extraEnv:
+      - name: SELFSERVICE_FLOWS_REGISTRATION_AFTER_PASSWORD_HOOKS_0_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
+      - name: SELFSERVICE_FLOWS_REGISTRATION_AFTER_PASSWORD_HOOKS_1_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
+      - name: SELFSERVICE_FLOWS_VERIFICATION_AFTER_HOOKS_0_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
       - name: POSTGRES_URI
         valueFrom:
           secretKeyRef:
@@ -341,6 +396,21 @@ kratos:
         value: "$(POSTGRES_URI)?sslmode=disable&max_conns=20&max_idle_conns=4"
   statefulSet:
     extraEnv:
+      - name: SELFSERVICE_FLOWS_REGISTRATION_AFTER_PASSWORD_HOOKS_0_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
+      - name: SELFSERVICE_FLOWS_REGISTRATION_AFTER_PASSWORD_HOOKS_1_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
+      - name: SELFSERVICE_FLOWS_VERIFICATION_AFTER_HOOKS_0_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
       - name: POSTGRES_URI
         valueFrom:
           secretKeyRef:
@@ -350,6 +420,21 @@ kratos:
         value: "$(POSTGRES_URI)?sslmode=disable&max_conns=20&max_idle_conns=4"
   job:
     extraEnv:
+      - name: SELFSERVICE_FLOWS_REGISTRATION_AFTER_PASSWORD_HOOKS_0_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
+      - name: SELFSERVICE_FLOWS_REGISTRATION_AFTER_PASSWORD_HOOKS_1_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
+      - name: SELFSERVICE_FLOWS_VERIFICATION_AFTER_HOOKS_0_CONFIG_AUTH_CONFIG_VALUE
+        valueFrom:
+          secretKeyRef:
+            name: radar-kratos-webhook-key
+            key: api-key
       - name: POSTGRES_URI
         valueFrom:
           secretKeyRef:
@@ -411,18 +496,24 @@ gatewayAPI:
     https:
       port: 443
       sectionName: ""
-    pathType: PathPrefix
-    # -- Equivalent to the ingress path "/kratos/?(.*)" with
-    # rewrite-target "/$1": strips the /kratos prefix entirely.
+    # -- Prefix under which Kratos public is published; it is stripped before the request reaches Kratos.
     path: /kratos
+    # -- Allow-list of Kratos public paths (one HTTPRoute rule each). Registration is not routed.
+    # Keep in sync with the nginx ingress path and the Oathkeeper kratos.yaml rule.
+    allowedPrefixes:
+      - sessions
+      - health
+      - schemas
+      - .well-known
+      - self-service/login
+      - self-service/logout
+      - self-service/recovery
+      - self-service/settings
+      - self-service/verification
+      - self-service/errors
+      - self-service/methods
     # -- Port of the radar-kratos-public Service
     port: 80
-    filters:
-      - type: URLRewrite
-        urlRewrite:
-          path:
-            type: ReplacePrefixMatch
-            replacePrefixMatch: /
     httpsRedirect:
       enabled: true
       port: 80

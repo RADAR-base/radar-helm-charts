@@ -3,4 +3,39 @@
 
 This chart deploys [ORY Kratos](https://www.ory.sh/kratos/) via a dependency to this chart. Configuration to the ORY Kratos chart is passed via the `Kratos:` key in the values.yaml file.
 Consult the [documentation](https://artifacthub.io/packages/helm/ory/kratos) of the Ory Kratos chart for additional information on how to configure this service if needed.
+
+### Public exposure: allow-list, registration is not routed
+
+The public ingress (nginx) and the Gateway API route (one rule per prefix, `gatewayAPI.public.allowedPrefixes`) publish only:
+`sessions`, `health`, `schemas`, `.well-known`, and `self-service/{login,logout,recovery,settings,verification,errors,methods}`.
+`self-service/registration` is **not** routed: subjects register through the self-enrolment UI auth app, which calls the in-cluster `radar-kratos-public` Service.
+Nothing else in RADAR-base registers through Kratos public (searched RADAR-base and the SEP/MP/platform repos).
+`python3 tests/allowlist.py` renders the chart and checks allowed and blocked paths (double slash, encoded slash, dot segments, upper case, trailing slash).
+nginx normalises the URI (`//`, `%2e`, `..`) before matching; the regex has no end anchor, so only the listed prefixes can be a first path segment after `/kratos/`.
+
+### Optional second factor (authenticator app)
+
+The `totp` method is enabled and `selfservice.flows.settings.required_aal` is `highest_available`, so an identity can add an authenticator app in account settings.
+Apps that need the second factor (for example the self-enrolment UI auth app when a client sends `acr_values=aal2`) start the sign-in with `?aal=aal2`: it works with these values.
+Nobody is asked for a second factor until they have set one up, and `session.whoami.required_aal` stays at Kratos' default `highest_available`.
+To let those apps read a session that has only proven the password (and ask for the second factor themselves), set `kratos.kratos.config.session.whoami.required_aal: aal1`.
+Hydra's `urls.logout` already points at the auth app's `/logout` page; no extra Hydra setting is needed for it.
+
+### Admin API has no authentication
+
+Kratos admin (`radar-kratos-admin`, port 4434) has **no authentication**. `kratos.ingress.admin` and `gatewayAPI.admin` are off and must stay off on any reachable host.
+Reach it only in-cluster (for example from the self-enrolment UI auth app) and restrict it with a NetworkPolicy.
+
+### Webhooks to ManagementPortal
+
+Kratos calls ManagementPortal directly in-cluster (`http://management-portal:8080/managementportal/api/webhook/kratos/...`), never through Oathkeeper or the public host.
+Each hook sends the shared key as a bare `Authorization` header. The key is **not** in the config file: it is read from Secret `radar-kratos-webhook-key`, key `api-key` (at least 32 printable ASCII characters, must not start with `change-me`)
+through the `SELFSERVICE_FLOWS_*_AUTH_CONFIG_VALUE` env variables. The management-portal chart reads the same Secret. If the Secret is missing, the pods do not start (and Kratos refuses a hook without a value).
+Create it once:
+
+```sh
+kubectl create secret generic radar-kratos-webhook-key --from-literal=api-key="$(openssl rand -hex 32)"
+```
+
+Registration hooks run in this order: `validate` (parse response), `subjects` (create the subject, failure aborts registration), `session`.
 {{- end }}

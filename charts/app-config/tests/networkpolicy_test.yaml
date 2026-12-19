@@ -1,0 +1,19 @@
+suite: app-config network policy
+templates:
+  - templates/networkpolicy.yaml
+tests:
+  - it: egress admits Keto read API (4466) for permission checks
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: NAMESPACE
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: keto
+            ports:
+              - port: 4466
+                protocol: TCP

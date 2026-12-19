@@ -1,0 +1,12 @@
+{{- if .Values.authApp.networkpolicy }}
+kind: NetworkPolicy
+apiVersion: networking.k8s.io/v1
+metadata:
+  name: {{ include "radar-self-enrolment-ui.auth.fullname" . }}
+  namespace: {{ include "common.names.namespace" . | quote }}
+  labels: {{- include "radar-self-enrolment-ui.auth.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "radar-self-enrolment-ui.auth.selectorLabels" . | nindent 6 }}
+    {{- tpl (toYaml .Values.authApp.networkpolicy) .  | nindent 2 }}
+{{- end -}}

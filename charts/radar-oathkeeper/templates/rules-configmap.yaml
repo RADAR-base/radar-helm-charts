@@ -1,0 +1,32 @@
+{{- /* Rule files are copied as text. They contain Go template text ({{ }}) for Oathkeeper,
+so they must never go through tpl: only the upstream hosts are replaced. */ -}}
+{{- $hosts := dict
+  "http://managementportal:8080" .Values.upstreams.managementPortal
+  "http://kratos:4433" .Values.upstreams.kratos
+  "http://delegate-api:8080" .Values.upstreams.delegateApi
+  "http://user-service:8081" .Values.upstreams.userService
+  "http://project-service:8082" .Values.upstreams.projectService
+  "http://config-service:8083" .Values.upstreams.configService
+  "http://data-sources-service:8084" .Values.upstreams.dataSourcesService -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: radar-oathkeeper-rules
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: oathkeeper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+data:
+  {{- range $file := list "mp" "kratos" "platform-backend" "platform-backend-provisioning" }}
+  {{ $file }}.yaml: |
+    {{- $text := $.Files.Get (printf "files/rules/%s.yaml" $file) }}
+    {{- range $from, $to := $hosts }}
+    {{- $text = replace $from $to $text }}
+    {{- end }}
+    {{- $text | nindent 4 }}
+  {{- end }}
+  {{- range $name, $content := .Values.extraRules }}
+  {{ $name }}: |
+    {{- $content | nindent 4 }}
+  {{- end }}

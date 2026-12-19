@@ -1,0 +1,6 @@
+dependencies:
+- name: keto
+  repository: file://../../external/keto
+  version: 0.65.0
+digest: sha256:ec2ea1c599af97cb0c828b7565455172bdb44c2e0f048c37162cdc9102ac7b1d
+generated: "2026-12-16T23:12:06.531522Z"
