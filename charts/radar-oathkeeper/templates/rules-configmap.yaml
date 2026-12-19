@@ -18,7 +18,7 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
 data:
-  {{- range $file := list "mp" "kratos" "platform-backend" }}
+  {{- range $file := list "mp" "kratos" "platform-backend" "platform-backend-provisioning" }}
   {{ $file }}.yaml: |
     {{- $text := $.Files.Get (printf "files/rules/%s.yaml" $file) }}
     {{- range $from, $to := $hosts }}

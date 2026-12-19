@@ -25,6 +25,7 @@ One file per area is shipped in `files/rules/` and rendered into the ConfigMap `
 | `mp.yaml` | ManagementPortal `src/main/docker/etc/oathkeeper/` | Management Portal, `noop` + `allow` (MP validates tokens itself). MP protects `/management` and swagger itself. |
 | `kratos.yaml` | same | Kratos public: login, logout, recovery, settings, verification, errors, methods, sessions, health, schemas, `.well-known`. Registration and the admin API are not routed. |
 | `platform-backend.yaml` | radar-platform-backend `deploy/oathkeeper/` | platform-backend services, JWT from Hydra. |
+| `platform-backend-provisioning.yaml` | same | Provisioning endpoints of project-service and user-service (create organizations, projects and accounts; look them up by name, identity or email) for service clients. Mounted but **not loaded by default**: add `file:///etc/rules/platform-backend-provisioning.yaml` to `oathkeeper.oathkeeper.config.access_rules.repositories`, and list the calling clients in the services' `gateway.clients` (project-service) and `serviceClients` (user-service). |
 
 Unmatched paths get 404 (deny by default). The files are copied as text: only the upstream hosts are replaced from `upstreams`; the Go template text in them is never templated by Helm. Add your own files with `extraRules` and list them in `oathkeeper.oathkeeper.config.access_rules.repositories`.
 

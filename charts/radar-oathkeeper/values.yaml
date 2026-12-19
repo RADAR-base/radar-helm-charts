@@ -9,7 +9,7 @@ upstreams:
   configService: http://config-service:8083
   dataSourcesService: http://data-sources-service:8084
 
-# -- Extra rule files of this deployment (file name -> content), mounted beside the three shipped
+# -- Extra rule files of this deployment (file name -> content), mounted beside the four shipped
 # ones. They are copied as is. Add `file:///etc/rules/<name>` to
 # `oathkeeper.oathkeeper.config.access_rules.repositories` to load them.
 extraRules: {}

@@ -23,6 +23,18 @@ tests:
       - matchRegex:
           path: data["platform-backend.yaml"]
           pattern: '\{\{ if and \.Extra\.client_id'
+  - it: provisioning rules are shipped, not loaded by default, with Go template text intact
+    template: templates/rules-configmap.yaml
+    asserts:
+      - matchRegex:
+          path: data["platform-backend-provisioning.yaml"]
+          pattern: 'platform-backend:user-service:accounts'
+      - matchRegex:
+          path: data["platform-backend-provisioning.yaml"]
+          pattern: 'url: http://project-service:8082'
+      - matchRegex:
+          path: data["platform-backend-provisioning.yaml"]
+          pattern: '\{\{ if and \.Extra\.client_id'
   - it: upstream hosts are replaced and none of the originals remain
     template: templates/rules-configmap.yaml
     asserts:

@@ -1,0 +1,52 @@
+# Oathkeeper access rules for the provisioning endpoints of project- and user-service: organizations and projects by
+# name, and researcher accounts. Load beside platform-backend.yaml (same `regexp` strategy, same deny-by-default):
+# no rule here overlaps one there. Callers are client-credentials services; each service checks the id_token's
+# client_id against its own allow-list (project-service `gateway.clients`, user-service `serviceClients`).
+
+- id: platform-backend:project-service:provision-create
+  match:
+    methods: [POST]
+    url: <https?>://<[^/;]+>/project-service/<(organizations|projects)>
+  upstream:
+    url: http://project-service:8082
+  authenticators: &jwt
+    - handler: jwt
+  authorizer: &allow
+    handler: allow
+  mutators: &project-service
+    - handler: id_token
+      config:
+        claims: '{"aud":"project-service"{{ if .Extra.user_name }},"user_name":{{ .Extra.user_name | toJson }}{{ end }}{{ if and .Extra.client_id (eq .Extra.client_id .Subject) }},"client_id":{{ .Extra.client_id | toJson }}{{ end }}}'
+
+- id: platform-backend:project-service:provision-read
+  match:
+    methods: [GET]
+    url: <https?>://<[^/;]+>/project-service/<(projects/by-name/[^/;]+(/participants/count)?|organizations/by-name/[^/;]+)>
+  upstream:
+    url: http://project-service:8082
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *project-service
+
+- id: platform-backend:project-service:provision-status
+  match:
+    methods: [PUT]
+    url: <https?>://<[^/;]+>/project-service/projects/by-name/<[^/;]+>/status
+  upstream:
+    url: http://project-service:8082
+  authenticators: *jwt
+  authorizer: *allow
+  mutators: *project-service
+
+- id: platform-backend:user-service:accounts
+  match:
+    methods: [GET, POST]
+    url: <https?>://<[^/;]+>/user-service/users<(/by-identity/[^/;]+)?>
+  upstream:
+    url: http://user-service:8081
+  authenticators: *jwt
+  authorizer: *allow
+  mutators:
+    - handler: id_token
+      config:
+        claims: '{"aud":"user-service"{{ if .Extra.user_name }},"user_name":{{ .Extra.user_name | toJson }}{{ end }}{{ if and .Extra.client_id (eq .Extra.client_id .Subject) }},"client_id":{{ .Extra.client_id | toJson }}{{ end }}}'
