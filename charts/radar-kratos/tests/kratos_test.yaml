@@ -19,6 +19,23 @@ tests:
       - matchRegex:
           path: data["kratos.yaml"]
           pattern: 'base_url: http://radar-kratos-admin\n'
+  - it: second factor is available but whoami keeps Kratos' default assurance level
+    template: charts/kratos/templates/configmap-config.yaml
+    asserts:
+      - matchRegex:
+          path: data["kratos.yaml"]
+          pattern: 'whoami:\n\s+required_aal: highest_available'
+      - matchRegex:
+          path: data["kratos.yaml"]
+          pattern: 'totp:\n\s+config:\n\s+issuer: Radar\n\s+enabled: true'
+  - it: whoami assurance level can be lowered to aal1
+    template: charts/kratos/templates/configmap-config.yaml
+    set:
+      kratos.kratos.config.session.whoami.required_aal: aal1
+    asserts:
+      - matchRegex:
+          path: data["kratos.yaml"]
+          pattern: 'whoami:\n\s+required_aal: aal1'
   - it: webhooks use the in-cluster MP service and no public host
     template: charts/kratos/templates/configmap-config.yaml
     asserts:

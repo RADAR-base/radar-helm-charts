@@ -171,6 +171,12 @@ kratos:
         # Defines how long a session is active. Once that lifespan has been reached, the user needs to sign in again.
         lifespan: 24h
 
+        whoami:
+          # `highest_available` is Kratos' own default: an identity that has set up an authenticator app (TOTP)
+          # must pass it before /sessions/whoami answers. Set `aal1` to let a password-only sign-in be read
+          # while the second factor is asked for separately (apps that send `acr_values=aal2` do this, see the docs).
+          required_aal: highest_available
+
         cookie:
           ## -- If false, cookie is removed when the browser is closed --##
           persistent: false

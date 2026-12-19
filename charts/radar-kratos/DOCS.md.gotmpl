@@ -13,6 +13,14 @@ Nothing else in RADAR-base registers through Kratos public (searched RADAR-base 
 `python3 tests/allowlist.py` renders the chart and checks allowed and blocked paths (double slash, encoded slash, dot segments, upper case, trailing slash).
 nginx normalises the URI (`//`, `%2e`, `..`) before matching; the regex has no end anchor, so only the listed prefixes can be a first path segment after `/kratos/`.
 
+### Optional second factor (authenticator app)
+
+The `totp` method is enabled and `selfservice.flows.settings.required_aal` is `highest_available`, so an identity can add an authenticator app in account settings.
+Apps that need the second factor (for example the self-enrolment UI auth app when a client sends `acr_values=aal2`) start the sign-in with `?aal=aal2`: it works with these values.
+Nobody is asked for a second factor until they have set one up, and `session.whoami.required_aal` stays at Kratos' default `highest_available`.
+To let those apps read a session that has only proven the password (and ask for the second factor themselves), set `kratos.kratos.config.session.whoami.required_aal: aal1`.
+Hydra's `urls.logout` already points at the auth app's `/logout` page; no extra Hydra setting is needed for it.
+
 ### Admin API has no authentication
 
 Kratos admin (`radar-kratos-admin`, port 4434) has **no authentication**. `kratos.ingress.admin` and `gatewayAPI.admin` are off and must stay off on any reachable host.
