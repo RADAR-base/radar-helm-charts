@@ -4135,6 +4135,30 @@ entries:
   gateway-api:
   - apiVersion: v2
     appVersion: "1.0"
+    created: "2026-12-20T19:35:55.327188693Z"
+    dependencies:
+    - name: common
+      repository: https://radar-base.github.io/radar-helm-charts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    description: A Helm chart for a shared Gateway API Gateway (and listeners) used
+      as the cluster entrypoint. Services attach to it via HTTPRoutes. Requires the
+      Gateway API CRDs and a Gateway controller (e.g. NGINX Gateway Fabric) to be
+      installed.
+    digest: 9355a29a41b87ccf8745ac9b6ad0b3fe152228d9edc8e92bd96715e7016206a7
+    maintainers:
+    - email: mani.thumu@kcl.ac.uk
+      name: Mani Thumu
+    name: gateway-api
+    sources:
+    - https://github.com/RADAR-base/radar-helm-charts/tree/main/charts/gateway-api
+    type: application
+    urls:
+    - https://github.com/RADAR-base/radar-helm-charts/releases/download/gateway-api-0.1.2/gateway-api-0.1.2.tgz
+    version: 0.1.2
+  - apiVersion: v2
+    appVersion: "1.0"
     created: "2026-12-08T16:48:25.563446263Z"
     dependencies:
     - name: common
@@ -25573,4 +25597,4 @@ entries:
     urls:
     - https://github.com/RADAR-base/radar-helm-charts/releases/download/velero-s3-deployment-0.1.0/velero-s3-deployment-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-09T11:37:45.372925011Z"
+generated: "2026-12-20T19:35:55.328424895Z"
